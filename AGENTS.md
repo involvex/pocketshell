@@ -11,7 +11,7 @@ Guidelines for agents operating on this Flutter SSH application codebase.
 
 ## Current work
 
-F-Droid / Izzy store tag **v1.4.3**: retarget RFP #4880 and fdroiddata !59275 to v1.4.3; rebase `Involvex/fdroiddata` branch; set `ANDROID_KEYSTORE_*` and ship `*-izzy.apk`. Docs: `docs/fdroid-mr-inclusion.md`, `docs/izzyondroid.md`, `docs/android-signing.md`.
+Store tag **v1.4.3** shipped (signed default + `-izzy` APKs). F-Droid: RFP #4880 + fdroiddata !59275 retargeted/rebased to v1.4.3. Izzy: https://codeberg.org/IzzyOnDroid/repodata/issues/1019. Waiting on packager/reviewer replies.
 
 ## Build Commands
 

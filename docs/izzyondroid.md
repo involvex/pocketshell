@@ -38,7 +38,7 @@ LLM gateway front-ends.
 
 ## Status
 
-Code path ready (`CLOUD_AI=false` / `AGENTS=false`). File against the
-release-signed `PocketShell-v1.4.3-izzy.apk` once the tag ships. Draft request:
+Filed against release-signed `PocketShell-v1.4.3-izzy.apk`:
+https://codeberg.org/IzzyOnDroid/repodata/issues/1019. Request draft kept at
 [docs/izzyondroid-request.md](izzyondroid-request.md). F-Droid path is active:
 RFP #4880 / fdroiddata !59275 (retargeted to v1.4.3).
