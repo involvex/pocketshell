@@ -2,19 +2,19 @@
 
 Packagers: prefer the recipe already opened as
 [fdroiddata !59275](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/59275).
-The draft lives at [docs/fdroid.yml](fdroid.yml). First listing tag is **v1.4.2**
-(versionCodes 161 / 162 / 163).
+The draft lives at [docs/fdroid.yml](fdroid.yml). First listing tag is **v1.4.3**
+(versionCodes 171 / 172 / 173).
 
 ## Reproduce locally (close to buildserver)
 
 ```bash
 # Pin matches .github/flutter-version
 flutter --version   # expect 3.47.9
-git checkout v1.4.2
+git checkout v1.4.3
 
 # Optional: apply the same prebuild sed steps as docs/fdroid.yml
-# (foojay strip, R8 minify, Play Core exclude, Gradle distributionSha256Sum,
-# heap/daemon patch), then:
+# (foojay strip + heap/daemon patch; R8 / Play Core / checksum are already
+# in the v1.4.3 tree), then:
 
 flutter config --no-analytics
 flutter pub get --enforce-lockfile
@@ -41,5 +41,5 @@ scans dex for `com.google.android.play` / GMS / Firebase strings.
 
 ## Do not build from `main` for the first listing
 
-`main` may be ahead (Dependabot AGP/Gradle). Stay on **v1.4.2** until a later
+`main` may be ahead of the listing tag. Stay on **v1.4.3** until a later
 update MR.

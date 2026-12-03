@@ -192,7 +192,7 @@ if ($dirty) {
 
 $tags = git tag --list 'v*'
 if ($version -eq '1.4.1') {
-    Write-Host 'Do not tag v1.4.1 again (no Fastlane on that release). Use v1.4.2 or newer.' -ForegroundColor Yellow
+    Write-Host 'Do not tag v1.4.1 again (no Fastlane on that release). Use v1.4.3 or newer.' -ForegroundColor Yellow
 } elseif ($tags -match "^v$version$") {
     Write-Host "Tag v$version is the listing target. Paste docs/fdroid-rfp-issue.md into https://gitlab.com/fdroid/rfp/-/issues"
 } else {

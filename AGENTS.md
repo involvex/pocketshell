@@ -11,7 +11,7 @@ Guidelines for agents operating on this Flutter SSH application codebase.
 
 ## Current work
 
-F-Droid: RFP #4880; MR !59275 **reopened** with App Inclusion template + uniqueness (`docs/fdroid-mr-inclusion.md`). Waiting on linsui again; branch may need rebase. Listing code on `main` (`898e595`). Izzy: keystore + next tag with `CLOUD_AI=false`/`AGENTS=false` — `docs/android-signing.md`.
+F-Droid / Izzy store tag **v1.4.3**: retarget RFP #4880 and fdroiddata !59275 to v1.4.3; rebase `Involvex/fdroiddata` branch; set `ANDROID_KEYSTORE_*` and ship `*-izzy.apk`. Docs: `docs/fdroid-mr-inclusion.md`, `docs/izzyondroid.md`, `docs/android-signing.md`.
 
 ## Build Commands
 
@@ -161,7 +161,7 @@ lib/
 - Foreground SSH link drops auto-reconnect with backoff in `SSHProvider`; clean remote `exit` clears `shouldReconnectOnResume`.
 - CI/release Flutter SDK is pinned in `.github/flutter-version` (currently `3.47.9` / Dart 3.13). Bump that file before merging pub deps that need a newer Dart SDK; Dependabot ignores major `very_good_analysis` bumps for the same reason.
 - Android `allowBackup` is false; profile/key secrets go through `flutter_secure_storage` (`AndroidOptions.defaultOptions`). Unknown SSH host keys fail closed until HomeScreen registers the trust dialog.
-- F-Droid listing: Fastlane in `fastlane/metadata/android/en-US/`, privacy in `PRIVACY.md`, NonFreeNet AI wand (`docs/fdroid-rfp.md`). RFP #4880 / fdroiddata MR !59275 target tag **v1.4.2** (recipe AGP 9.5.1 / Gradle 9.8.2). `main` may be on AGP 9.5.2 / Gradle 9.9.2. Izzy needs `--dart-define=CLOUD_AI=false` (`kCloudAiEnabled` / `scripts/build-izzy-apk.ps1`) plus release signing (`docs/android-signing.md`); Agents/self-hosted OpenCode may still draw reviewer questions. Vendored `packages/home_widget`; recipe strips foojay-resolver, enables R8 minify, excludes `com.google.android.play`, sed's Flutter `-Xmx8G` to 2G, pins NDK `28.2.13676358`, per-ABI APKs (`versionCode * 10 + ABI`).
+- F-Droid listing: Fastlane in `fastlane/metadata/android/en-US/`, privacy in `PRIVACY.md`, NonFreeNet AI wand (`docs/fdroid-rfp.md`). RFP #4880 / fdroiddata MR !59275 target tag **v1.4.3** (AGP 9.5.2 / Gradle 9.9.2; R8 + Play Core exclude + wrapper checksum already in tree). Izzy needs `--dart-define=CLOUD_AI=false`/`AGENTS=false` (`scripts/build-izzy-apk.ps1`) plus release signing (`docs/android-signing.md`). Vendored `packages/home_widget`; recipe strips foojay-resolver and lowers Gradle heap for the buildserver, pins NDK `28.2.13676358`, per-ABI APKs (`versionCode * 10 + ABI`).
 
 ## Cursor Cloud specific instructions
 

@@ -29,8 +29,10 @@ AntiFeatures:
 **Packaging:** fdroiddata MR (prefer this over the older tag blob alone):
 https://gitlab.com/fdroid/fdroiddata/-/merge_requests/59275
 
-Please build tag **v1.4.2** (`1.4.2+16` → versionCodes 161 / 162 / 163).
-Do not use **v1.4.1** (that tag has no Fastlane). Upstream developed since 2026-04.
+Please build tag **v1.4.3** (`1.4.3+17` → versionCodes 171 / 172 / 173).
+Do not use **v1.4.1** (that tag has no Fastlane) or **v1.4.2** (missing the
+store-hardening / R8 / Gradle checksum work that lands on v1.4.3). Upstream
+developed since 2026-04.
 
 Why do you want this app added to F-Droid:
 

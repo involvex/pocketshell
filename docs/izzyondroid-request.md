@@ -35,9 +35,10 @@ None for the Izzy APK. Compiled out with
 
 ## APK
 
-- Release asset: `PocketShell-vX.Y.Z-izzy.apk` on the GitHub Release for tag
-  `vX.Y.Z` (release-signed; not the debug-signed default artifact).
+- Release asset: `PocketShell-v1.4.3-izzy.apk` on the GitHub Release for tag
+  `v1.4.3` (release-signed; not a debug-signed artifact).
 - Build: `flutter build apk --release --dart-define=CLOUD_AI=false --dart-define=AGENTS=false`
+- URL: https://github.com/involvex/pocketshell/releases/tag/v1.4.3
 
 ## Notes
 

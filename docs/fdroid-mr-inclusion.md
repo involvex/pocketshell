@@ -28,15 +28,15 @@ HTTP API on the same machine as the SSH profile (no WebView, no PocketShell
 backend). Optional terminal “wand” AI is NonFreeNet and only runs after you
 paste an API key and tap generate.
 
-Screenshots (Fastlane on tag v1.4.2):
+Screenshots (Fastlane on tag v1.4.3):
 
-<img src="https://raw.githubusercontent.com/involvex/pocketshell/v1.4.2/fastlane/metadata/android/en-US/images/phoneScreenshots/01-home.png" width="160" />
-<img src="https://raw.githubusercontent.com/involvex/pocketshell/v1.4.2/fastlane/metadata/android/en-US/images/phoneScreenshots/02-connect.png" width="160" />
-<img src="https://raw.githubusercontent.com/involvex/pocketshell/v1.4.2/fastlane/metadata/android/en-US/images/phoneScreenshots/03-terminal.png" width="160" />
-<img src="https://raw.githubusercontent.com/involvex/pocketshell/v1.4.2/fastlane/metadata/android/en-US/images/phoneScreenshots/04-sftp.png" width="160" />
+<img src="https://raw.githubusercontent.com/involvex/pocketshell/v1.4.3/fastlane/metadata/android/en-US/images/phoneScreenshots/01-client.png" width="160" />
+<img src="https://raw.githubusercontent.com/involvex/pocketshell/v1.4.3/fastlane/metadata/android/en-US/images/phoneScreenshots/02-connect.png" width="160" />
+<img src="https://raw.githubusercontent.com/involvex/pocketshell/v1.4.3/fastlane/metadata/android/en-US/images/phoneScreenshots/03-agents.png" width="160" />
+<img src="https://raw.githubusercontent.com/involvex/pocketshell/v1.4.3/fastlane/metadata/android/en-US/images/phoneScreenshots/04-settings.png" width="160" />
 
 Source: https://github.com/involvex/pocketshell  
-License: MIT · Application ID: `com.involvex.ssh_app_flutter` · Tag: **v1.4.2**
+License: MIT · Application ID: `com.involvex.ssh_app_flutter` · Tag: **v1.4.3**
 
 ### Please elaborate why you wrote this app. Please highlight the unique functions it provides over other similar apps in F-Droid.
 
@@ -94,17 +94,17 @@ user supplies a key. Self-hosted Agents traffic stays on the profile host.
 * [x] Metadata is valid YAML (`fdroid rewritemeta` / lint / schema passed on fork CI).
 * [x] Metadata uses LF line endings.
 * [x] Summary/description/changelog/images come from upstream Fastlane (not duplicated unnecessarily in fdroiddata).
-* [x] Releases are tagged (`vMAJOR.MINOR.PATCH`); first listing builds **v1.4.2** only (ABI versionCodes 161/162/163).
+* [x] Releases are tagged (`vMAJOR.MINOR.PATCH`); first listing builds **v1.4.3** only (ABI versionCodes 171/172/173).
 * [x] Issue tracker and contact: https://github.com/involvex/pocketshell/issues
 * [x] `AuthorName: involvex` is set.
 * [x] No external git submodules required (Flutter via `srclibs`; vendored `packages/home_widget` in-tree).
 * [x] ABI-split builds are configured (`versionCode * 10 + ABI`) because Flutter APKs are large with native libs.
-* [x] Only the listing versions for v1.4.2 are in the metadata for first inclusion.
+* [x] Only the listing versions for v1.4.3 are in the metadata for first inclusion.
 * [x] No disabled versions.
 * [x] Prefer full commit hash when packagers rewrite `commit:` from the tag.
 
 ### Pipeline
 
 * [x] Fork CI previously passed on this branch (`fdroid build`, `check apk`, `rewritemeta`, lint) at `76c94682` before close; please re-run after description fix / reopen.
-* [x] Scanner notes: recipe enables R8 minify, excludes `com.google.android.play` (Flutter deferred-components stubs), strips foojay-resolver, sets Gradle `distributionSha256Sum` for the tag wrapper.
+* [x] Scanner notes: recipe enables R8 minify, excludes `com.google.android.play` (Flutter deferred-components stubs), strips foojay-resolver, sets Gradle `distributionSha256Sum` for the tag wrapper. On **v1.4.3** those R8 / Play Core / checksum bits are already in upstream; prebuild only strips foojay and lowers Gradle heap for the buildserver.
 * [x] AntiFeature **NonFreeNet** documented for the optional wand only; Agents → self-hosted OpenCode on the profile is not NonFreeNet.

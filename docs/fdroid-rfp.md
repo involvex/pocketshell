@@ -1,13 +1,13 @@
 # F-Droid RFP checklist
 
 RFP filed: https://gitlab.com/fdroid/rfp/-/work_items/4880
-(`com.involvex.ssh_app_flutter — PocketShell`, tag **v1.4.2**).
+(`com.involvex.ssh_app_flutter — PocketShell`, tag **v1.4.3**).
 
 fdroiddata MR: https://gitlab.com/fdroid/fdroiddata/-/merge_requests/59275
 **Reopened** after linsui close (template + uniqueness). Description now uses
 the App Inclusion template from [docs/fdroid-mr-inclusion.md](fdroid-mr-inclusion.md)
-(26/26 checklist). May still need a rebase (`126 commits behind` at reopen).
-Recipe draft: [docs/fdroid.yml](fdroid.yml).
+(26/26 checklist). Rebase the fork branch onto latest `fdroiddata` `master`
+and retarget the recipe to **v1.4.3**. Recipe draft: [docs/fdroid.yml](fdroid.yml).
 
 Local listing check:
 
@@ -53,9 +53,8 @@ Or capture live sessions from a phone:
 
 - `fastlane/metadata/android/en-US/` (title, descriptions, changelog, icon, feature graphic). `scripts/release.ps1` writes changelog files for the universal build number and for F-Droid ABI codes (`*10+1/2/3`).
 - `PRIVACY.md` (also bundled in the APK)
-- Draft recipe: `docs/fdroid.yml` (srclib Flutter 3.47.9, NDK 28.2.13676358, ABI split, `pub get --enforce-lockfile`, Gradle heap patched for the buildserver, R8 minify + Play Core exclude for the F-Droid APK scanner, `distributionSha256Sum` for the v1.4.2 Gradle wrapper)
-- Upstream `main` also enables R8 + `android/app/proguard-rules.pro` and sets `distributionSha256Sum` on the Gradle wrapper (issuebot `insecure-gradlew`) for the next tag
-- issuebot on RFP #4880: Fastlane OK, Flutter/Gradle/license labels OK; only actionable flag was `insecure-gradlew` (addressed above)
+- Draft recipe: `docs/fdroid.yml` (srclib Flutter 3.47.9, NDK 28.2.13676358, ABI split, `pub get --enforce-lockfile`, Gradle heap patched for the buildserver; on **v1.4.3** R8 minify, Play Core exclude, and Gradle `distributionSha256Sum` are already in upstream)
+- issuebot on RFP #4880: Fastlane OK, Flutter/Gradle/license labels OK; only actionable flag was `insecure-gradlew` (addressed on the v1.4.3 tree)
 
 ## Screenshots
 

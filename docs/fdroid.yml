@@ -22,9 +22,9 @@ RepoType: git
 Repo: https://github.com/involvex/pocketshell.git
 
 Builds:
-  - versionName: 1.4.2
-    versionCode: 161
-    commit: v1.4.2
+  - versionName: 1.4.3
+    versionCode: 171
+    commit: v1.4.3
     output: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
     srclibs:
       - flutter@3.47.9
@@ -44,16 +44,6 @@ Builds:
         's/-Xmx8G/-Xmx2G/;s/-XX:MaxMetaspaceSize=4G/-XX:MaxMetaspaceSize=512m/;s/org.gradle.daemon=true/org.gradle.daemon=false/;s/org.gradle.parallel=true/org.gradle.parallel=false/'
         android/gradle.properties
       - sed -i '/foojay-resolver/d' android/settings.gradle.kts
-      - sed -i 
-        '$a\distributionSha256Sum=a1bb7e9651ef09e4cd9a62d471564e0ee23b5757e5f21fd7358d7cfc21018fdf'
-        android/gradle/wrapper/gradle-wrapper.properties
-      - sed -i -e 's/isMinifyEnabled = false/isMinifyEnabled = true/' -e 's/isShrinkResources
-        = false/isShrinkResources = true/' android/app/build.gradle.kts
-      - printf '%s\n' '-dontwarn com.google.android.play.**' > android/app/proguard-rules.pro
-      - sed -i '/isShrinkResources = true/a\            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"),
-        "proguard-rules.pro")' android/app/build.gradle.kts
-      - sed -i -e '$a\' -e 'configurations.configureEach { exclude(group = "com.google.android.play")
-        }' android/app/build.gradle.kts
       - $$flutter$$/bin/flutter config --no-analytics
       - $$flutter$$/bin/flutter --version
       - $$flutter$$/bin/flutter pub get --enforce-lockfile
@@ -66,9 +56,9 @@ Builds:
       - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform="android-arm"
     ndk: 28.2.13676358
 
-  - versionName: 1.4.2
-    versionCode: 162
-    commit: v1.4.2
+  - versionName: 1.4.3
+    versionCode: 172
+    commit: v1.4.3
     output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
     srclibs:
       - flutter@3.47.9
@@ -88,16 +78,6 @@ Builds:
         's/-Xmx8G/-Xmx2G/;s/-XX:MaxMetaspaceSize=4G/-XX:MaxMetaspaceSize=512m/;s/org.gradle.daemon=true/org.gradle.daemon=false/;s/org.gradle.parallel=true/org.gradle.parallel=false/'
         android/gradle.properties
       - sed -i '/foojay-resolver/d' android/settings.gradle.kts
-      - sed -i 
-        '$a\distributionSha256Sum=a1bb7e9651ef09e4cd9a62d471564e0ee23b5757e5f21fd7358d7cfc21018fdf'
-        android/gradle/wrapper/gradle-wrapper.properties
-      - sed -i -e 's/isMinifyEnabled = false/isMinifyEnabled = true/' -e 's/isShrinkResources
-        = false/isShrinkResources = true/' android/app/build.gradle.kts
-      - printf '%s\n' '-dontwarn com.google.android.play.**' > android/app/proguard-rules.pro
-      - sed -i '/isShrinkResources = true/a\            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"),
-        "proguard-rules.pro")' android/app/build.gradle.kts
-      - sed -i -e '$a\' -e 'configurations.configureEach { exclude(group = "com.google.android.play")
-        }' android/app/build.gradle.kts
       - $$flutter$$/bin/flutter config --no-analytics
       - $$flutter$$/bin/flutter --version
       - $$flutter$$/bin/flutter pub get --enforce-lockfile
@@ -110,9 +90,9 @@ Builds:
       - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform="android-arm64"
     ndk: 28.2.13676358
 
-  - versionName: 1.4.2
-    versionCode: 163
-    commit: v1.4.2
+  - versionName: 1.4.3
+    versionCode: 173
+    commit: v1.4.3
     output: build/app/outputs/flutter-apk/app-x86_64-release.apk
     srclibs:
       - flutter@3.47.9
@@ -132,16 +112,6 @@ Builds:
         's/-Xmx8G/-Xmx2G/;s/-XX:MaxMetaspaceSize=4G/-XX:MaxMetaspaceSize=512m/;s/org.gradle.daemon=true/org.gradle.daemon=false/;s/org.gradle.parallel=true/org.gradle.parallel=false/'
         android/gradle.properties
       - sed -i '/foojay-resolver/d' android/settings.gradle.kts
-      - sed -i 
-        '$a\distributionSha256Sum=a1bb7e9651ef09e4cd9a62d471564e0ee23b5757e5f21fd7358d7cfc21018fdf'
-        android/gradle/wrapper/gradle-wrapper.properties
-      - sed -i -e 's/isMinifyEnabled = false/isMinifyEnabled = true/' -e 's/isShrinkResources
-        = false/isShrinkResources = true/' android/app/build.gradle.kts
-      - printf '%s\n' '-dontwarn com.google.android.play.**' > android/app/proguard-rules.pro
-      - sed -i '/isShrinkResources = true/a\            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"),
-        "proguard-rules.pro")' android/app/build.gradle.kts
-      - sed -i -e '$a\' -e 'configurations.configureEach { exclude(group = "com.google.android.play")
-        }' android/app/build.gradle.kts
       - $$flutter$$/bin/flutter config --no-analytics
       - $$flutter$$/bin/flutter --version
       - $$flutter$$/bin/flutter pub get --enforce-lockfile
@@ -155,24 +125,23 @@ Builds:
     ndk: 28.2.13676358
 
 MaintainerNotes: |
-  First listing tag is v1.4.2 (newer than v1.4.1, which has no Fastlane).
-  Build these APKs from commit v1.4.2 even if main is ahead.
-  Flutter SDK pin is `.github/flutter-version`
+  First listing tag is v1.4.3 (store hardening after v1.4.2; do not use
+  v1.4.1 — no Fastlane). Build these APKs from commit v1.4.3 even if main
+  is ahead. Flutter SDK pin is `.github/flutter-version`
   (3.47.9, tag on flutter/flutter) and pubspec `environment.flutter`.
-  On v1.4.2 the wrapper is Gradle 9.8.2-all.zip; prebuild sets distributionSha256Sum
-  (sha256 a1bb7e9651ef09e4cd9a62d471564e0ee23b5757e5f21fd7358d7cfc21018fdf)
-  with AGP 9.5.1. Later main may use Gradle 9.9.2 / AGP 9.5.2; both
-  Gradle zips are in gradle-transparency-log
-  (9.9.2-all sha256 1ac85e9cbc2b091ad04e6c6d0f486f0a2a2fabd78f9f8719a0d5bcc0ce1b345b).
-  Prebuild strips foojay-resolver and enables R8 minify, excludes com.google.android.play (Flutter deferred-components Play Core), then lowers the Flutter template heap and turns off the Gradle
-  daemon/parallel flags so the buildserver does not OOM. ABI split uses
-  versionCode*10+ABI (see android/app/build.gradle.kts). Vendored
-  `packages/home_widget` is BSD-3 (AGP 9 Kotlin plugin patch; see
-  packages/home_widget/PATCH.md). Nested plugin Gradle wrapper is
-  removed from the tree. Bundled fonts are OFL (`assets/fonts/OFL.txt`).
-  Optional AI wand is NonFreeNet. Cold start / splash do not open
-  opencode.ai or api.kilo.ai; empty API key fails before Dio.
-  Privacy policy is PRIVACY.md
+  On v1.4.3 the wrapper is Gradle 9.9.2-all.zip with distributionSha256Sum
+  already set (sha256 1ac85e9cbc2b091ad04e6c6d0f486f0a2a2fabd78f9f8719a0d5bcc0ce1b345b)
+  and AGP 9.5.2. Upstream already enables R8 minify, proguard-rules.pro,
+  and excludes com.google.android.play (Flutter deferred-components Play
+  Core). Prebuild only strips foojay-resolver and lowers the Flutter
+  template heap / turns off Gradle daemon+parallel so the buildserver
+  does not OOM. ABI split uses versionCode*10+ABI (see
+  android/app/build.gradle.kts). Vendored `packages/home_widget` is BSD-3
+  (AGP 9 Kotlin plugin patch; see packages/home_widget/PATCH.md). Nested
+  plugin Gradle wrapper is removed from the tree. Bundled fonts are OFL
+  (`assets/fonts/OFL.txt`). Optional AI wand is NonFreeNet. Cold start /
+  splash do not open opencode.ai or api.kilo.ai; empty API key fails
+  before Dio. Privacy policy is PRIVACY.md
   (https://github.com/involvex/pocketshell/blob/HEAD/PRIVACY.md).
   android:allowBackup=false; backup/data-extraction rules exclude
   SharedPreferences (incl. FlutterSecureStorage).
@@ -190,5 +159,5 @@ VercodeOperation:
   - '%c * 10 + 2'
   - '%c * 10 + 3'
 UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
-CurrentVersion: 1.4.2
-CurrentVersionCode: 163
+CurrentVersion: 1.4.3
+CurrentVersionCode: 173

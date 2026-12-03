@@ -7,13 +7,14 @@ need a developer-signed release APK.**
 
 - Tag **v1.4.2** GitHub Release has **no APK assets** (release workflow failed on a
   greedy aapt `name=` parse; fixed on `main` in
-  `.github/scripts/verify-split-apk-versioncode.sh`). The unreleased workflow now
+  `.github/scripts/verify-split-apk-versioncode.sh`). The release workflow now
   uploads named APKs as Actions artifacts **before** ABI verify so a similar miss
   still leaves downloadable builds. F-Droid is unaffected — it rebuilds from the tag.
-- Repo Actions secrets currently have **no** `ANDROID_KEYSTORE_*` entries, so even
-  a green release would upload **debug-signed** APKs until secrets are set.
-- Izzy needs a **later tag** that includes `CLOUD_AI=false` release artifacts plus
-  release signing (not v1.4.2).
+- Set `ANDROID_KEYSTORE_*` before tagging **v1.4.3** so GitHub Release APKs
+  (including `*-izzy.apk`) are release-signed. Without those secrets the workflow
+  still publishes, but APKs stay **debug-signed** and Izzy will reject them.
+- Izzy target: **v1.4.3** `PocketShell-v1.4.3-izzy.apk` (`CLOUD_AI=false` +
+  `AGENTS=false`).
 
 ## Quick setup (recommended)
 

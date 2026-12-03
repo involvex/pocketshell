@@ -118,7 +118,7 @@ Fastlane metadata lives in `fastlane/metadata/android/en-US/`. Phone screenshots
 are in `fastlane/metadata/android/en-US/images/phoneScreenshots/` (re-render with
 `./scripts/render-fdroid-screenshots.ps1`).
 
-Listing in progress (tag **v1.4.2**; do not use v1.4.1 — no Fastlane):
+Listing in progress (tag **v1.4.3**; do not use v1.4.1 — no Fastlane):
 
 - RFP: https://gitlab.com/fdroid/rfp/-/work_items/4880
 - fdroiddata MR: https://gitlab.com/fdroid/fdroiddata/-/merge_requests/59275

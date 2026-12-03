@@ -28,7 +28,7 @@ Tagged GitHub Releases (`.github/workflows/release.yml`) attach:
 1. Land `kCloudAiEnabled` / `--dart-define=CLOUD_AI=false` on a tagged release
 2. Attach a **release-signed** `*-izzy.apk` (Izzy rejects debug keys;
    `./scripts/setup-android-keystore.ps1 -UploadSecrets`, then tag —
-   see [android-signing.md](android-signing.md)). **v1.4.2 has no GitHub APKs.**
+   see [android-signing.md](android-signing.md)). Target tag: **v1.4.3**.
 3. Fastlane metadata already present (same as F-Droid)
 4. Open a request at https://codeberg.org/IzzyOnDroid/repodata/issues with the
    template; point at the `-izzy` APK (no NonFreeNet / no LLM gateway UI)
@@ -38,7 +38,7 @@ LLM gateway front-ends.
 
 ## Status
 
-Code path ready locally (dex scan clean). Still deferred until: commit lands,
-next tag ships `*-izzy.apk`, and `ANDROID_KEYSTORE_*` signs it. Draft request:
+Code path ready (`CLOUD_AI=false` / `AGENTS=false`). File against the
+release-signed `PocketShell-v1.4.3-izzy.apk` once the tag ships. Draft request:
 [docs/izzyondroid-request.md](izzyondroid-request.md). F-Droid path is active:
-RFP #4880 / fdroiddata !59275.
+RFP #4880 / fdroiddata !59275 (retargeted to v1.4.3).
