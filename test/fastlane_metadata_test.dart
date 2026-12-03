@@ -171,17 +171,20 @@ void main() {
     expect(yml, contains('app-armeabi-v7a-release.apk'));
     expect(yml, contains('app-arm64-v8a-release.apk'));
     expect(yml, contains('app-x86_64-release.apk'));
-    expect(yml, contains('versionCode: 161'));
-    expect(yml, contains('versionCode: 162'));
-    expect(yml, contains('versionCode: 163'));
+    expect(yml, contains('versionCode: 171'));
+    expect(yml, contains('versionCode: 172'));
+    expect(yml, contains('versionCode: 173'));
+    expect(yml, contains('commit: v1.4.3'));
     expect(yml, contains('ndk: 28.2.13676358'));
     expect(yml, contains(r'ANDROID_NDK_HOME=$$NDK$$'));
-    expect(yml, contains('newer than v1.4.1'));
+    expect(yml, contains('do not use'));
+    expect(yml, contains('v1.4.1'));
     expect(yml, contains('foojay-resolver'));
-    expect(yml, contains('isMinifyEnabled = true'));
+    // R8 / Play Core / wrapper checksum live in the v1.4.3 tree; recipe
+    // prebuild only strips foojay and lowers Gradle heap for the buildserver.
     expect(yml, contains('com.google.android.play'));
     expect(yml, contains('proguard-rules.pro'));
-    expect(yml, contains('distributionSha256Sum='));
+    expect(yml, contains('distributionSha256Sum'));
     expect(
       File('android/gradle/wrapper/gradle-wrapper.properties')
           .readAsStringSync(),

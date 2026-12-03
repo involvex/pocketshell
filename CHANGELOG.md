@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+
+## [1.4.3] - 2026-12-03
+
+### Changed
+
+- Store listing harden for F-Droid and Izzy
 ### Added
 
 - `--dart-define=CLOUD_AI=false` (`kCloudAiEnabled`) and
