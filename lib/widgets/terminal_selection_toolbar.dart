@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:xterm/xterm.dart';
 
 import 'package:ssh_app/utils/terminal_clipboard.dart';
+import 'package:ssh_app/utils/terminal_scrollback_share.dart';
 import 'package:ssh_app/utils/terminal_selection.dart';
 import 'package:ssh_app/utils/terminal_selection_range.dart';
 
@@ -265,6 +266,18 @@ class _TerminalSelectionToolbarState extends State<TerminalSelectionToolbar> {
                             },
                             icon: const Icon(Icons.paste, size: 16),
                             label: const Text('Paste'),
+                          ),
+                          TextButton.icon(
+                            style: actionStyle,
+                            onPressed: () async {
+                              await shareTerminalScrollback(
+                                context,
+                                widget.terminal,
+                              );
+                              widget.controller.clearSelection();
+                            },
+                            icon: const Icon(Icons.ios_share, size: 16),
+                            label: const Text('Share all'),
                           ),
                         ],
                       ),

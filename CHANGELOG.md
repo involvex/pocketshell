@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Background notification when an OpenCode agent turn finishes (tap opens the
+  session via `sshapp://widget/agent?...`).
+- Offline agent prompt queue: prompts wait while disconnected and flush on
+  reconnect; queued items can be removed from the chat banner.
+- Session health sheet (long-press a session chip): uptime, reconnects, last
+  error, and active local forwards.
+- Snippet placeholders (`${1:label}`) with bash/PowerShell quoting before
+  insert (Ping defaults use `${1:host}`).
+- Share / export full terminal scrollback from the session bar and selection
+  toolbar.
+
 
 ## [1.4.3] - 2026-12-03
 

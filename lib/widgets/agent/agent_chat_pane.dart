@@ -48,6 +48,11 @@ class AgentChatPane extends StatelessWidget {
             connection: active,
           ),
         ),
+        if (active.pendingPrompts.isNotEmpty)
+          _PendingPromptBanner(
+            connection: active,
+            agents: agents,
+          ),
         if (active.hasSessionUsage) _UsageFooter(connection: active),
         _buildPromptInput(context),
       ],
@@ -171,18 +176,86 @@ class AgentChatPane extends StatelessWidget {
     final hasSsh =
         ssh.findConnectedSessionForHost(active.profile.host)?.client != null;
 
-    return AgentPromptInput(
-      commands: active.availableCommands,
-      agents: active.availableAgents,
-      models: active.modelOptions,
-      enabled: canSend,
-      isSending: active.isSending,
-      onPickRemoteFile:
-          hasSsh ? () => _pickRemoteFile(context) : null,
-      onSubmit: (submission) => agents.sendPrompt(
-        active.id,
-        submission.text,
-        attachments: submission.attachments,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (canSend && !active.isConnected)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+            child: Text(
+              'Offline — prompts will queue and send on reconnect',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.tertiary,
+                  ),
+            ),
+          ),
+        AgentPromptInput(
+          commands: active.availableCommands,
+          agents: active.availableAgents,
+          models: active.modelOptions,
+          enabled: canSend,
+          isSending: active.isSending,
+          onPickRemoteFile:
+              hasSsh ? () => _pickRemoteFile(context) : null,
+          onSubmit: (submission) => agents.sendPrompt(
+            active.id,
+            submission.text,
+            attachments: submission.attachments,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PendingPromptBanner extends StatelessWidget {
+  const _PendingPromptBanner({
+    required this.connection,
+    required this.agents,
+  });
+
+  final AgentConnection connection;
+  final AgentProvider agents;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.secondaryContainer.withValues(alpha: 0.55),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: Text(
+              'Queued prompts (${connection.pendingPrompts.length})',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+          ),
+          ...connection.pendingPrompts.map((pending) {
+            return ListTile(
+              dense: true,
+              leading: Icon(
+                Icons.schedule,
+                color: colors.onSecondaryContainer,
+              ),
+              title: Text(
+                pending.preview,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: IconButton(
+                icon: const Icon(Icons.close, size: 18),
+                tooltip: 'Remove from queue',
+                onPressed: () => agents.removePendingPrompt(
+                  connection.id,
+                  pending.id,
+                ),
+              ),
+            );
+          }),
+        ],
       ),
     );
   }

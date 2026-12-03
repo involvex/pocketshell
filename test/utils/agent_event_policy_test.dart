@@ -17,4 +17,8 @@ void main() {
     expect(shouldRefreshSessionsForEvent('session.idle'), isTrue);
     expect(shouldRefreshSessionsForEvent('session.updated'), isFalse);
   });
+
+  test('idle events still reload messages', () {
+    expect(shouldReloadMessagesForEvent('session.idle'), isTrue);
+  });
 }

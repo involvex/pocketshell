@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:opencode_api/opencode_api.dart';
 
 import '../models/agent_model_option.dart';
+import '../models/pending_agent_prompt.dart';
 import '../models/ssh_profile.dart';
 import '../services/opencode_connection_service.dart';
 import '../services/ssh_local_forward.dart';
@@ -32,7 +33,8 @@ class AgentConnection {
     this.sessionOutputTokens = 0,
     this.sessionCost,
     this.agentTunnel,
-  });
+    List<PendingAgentPrompt>? pendingPrompts,
+  }) : pendingPrompts = pendingPrompts ?? <PendingAgentPrompt>[];
 
   final String id;
   final SSHProfile profile;
@@ -58,6 +60,12 @@ class AgentConnection {
   int sessionInputTokens;
   int sessionOutputTokens;
   double? sessionCost;
+
+  /// Prompts waiting to flush after reconnect (in submit order).
+  final List<PendingAgentPrompt> pendingPrompts;
+
+  /// Session ids that currently have an in-flight agent turn.
+  final Set<String> busySessionIds = <String>{};
 
   bool get hasSessionUsage =>
       sessionInputTokens > 0 ||

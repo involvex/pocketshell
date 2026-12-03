@@ -44,7 +44,9 @@ import '../widgets/terminal_pinch_zoom.dart';
 import '../widgets/terminal_selection_handles.dart';
 import '../widgets/terminal_selection_input_guard.dart';
 import '../widgets/terminal_selection_shield.dart';
+import '../widgets/session_health_sheet.dart';
 import '../widgets/terminal_selection_toolbar.dart';
+import '../utils/terminal_scrollback_share.dart';
 
 enum AppTab { client, agents, logs }
 
@@ -753,37 +755,43 @@ class _ClientTabState extends State<ClientTab> {
         final isActive = ssh.activeSessionId == s.id;
         return Padding(
           padding: const EdgeInsets.only(right: 6),
-          child: InputChip(
-            selected: isActive,
-            showCheckmark: false,
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            labelPadding: const EdgeInsets.only(left: 2, right: 4),
-            selectedColor: colors.primary.withValues(alpha: 0.22),
-            side: BorderSide(
-              color: isActive ? colors.primary : colors.outlineVariant,
-            ),
-            avatar: CircleAvatar(
-              radius: 4,
-              backgroundColor:
-                  s.isConnected ? Colors.greenAccent : colors.error,
-            ),
-            label: Text(
-              s.name,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-                color: isActive ? colors.primary : null,
+          child: GestureDetector(
+            onLongPress: () {
+              // ignore: unawaited_futures
+              showSessionHealthSheet(context, s);
+            },
+            child: InputChip(
+              selected: isActive,
+              showCheckmark: false,
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              labelPadding: const EdgeInsets.only(left: 2, right: 4),
+              selectedColor: colors.primary.withValues(alpha: 0.22),
+              side: BorderSide(
+                color: isActive ? colors.primary : colors.outlineVariant,
               ),
+              avatar: CircleAvatar(
+                radius: 4,
+                backgroundColor:
+                    s.isConnected ? Colors.greenAccent : colors.error,
+              ),
+              label: Text(
+                s.name,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+                  color: isActive ? colors.primary : null,
+                ),
+              ),
+              onPressed: () => ssh.switchActiveSession(s.id),
+              deleteIcon: Icon(
+                Icons.close,
+                size: 16,
+                color: isActive ? colors.primary : colors.onSurfaceVariant,
+              ),
+              onDeleted: () => ssh.removeSession(s.id),
             ),
-            onPressed: () => ssh.switchActiveSession(s.id),
-            deleteIcon: Icon(
-              Icons.close,
-              size: 16,
-              color: isActive ? colors.primary : colors.onSurfaceVariant,
-            ),
-            onDeleted: () => ssh.removeSession(s.id),
           ),
         );
       }).toList();
@@ -805,6 +813,7 @@ class _ClientTabState extends State<ClientTab> {
       );
 
       final hasConnectedSession = ssh.sessions.any((s) => s.isConnected);
+      final active = ssh.activeSession;
 
       return Padding(
         padding: const EdgeInsets.fromLTRB(8, 4, 4, 2),
@@ -816,6 +825,20 @@ class _ClientTabState extends State<ClientTab> {
                 child: Row(children: chips),
               ),
             ),
+            if (hasConnectedSession && active != null)
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.ios_share),
+                tooltip: 'Share scrollback',
+                onPressed: () {
+                  // ignore: unawaited_futures
+                  shareTerminalScrollback(
+                    context,
+                    active.terminal,
+                    sessionName: active.name,
+                  );
+                },
+              ),
             if (hasConnectedSession)
               IconButton(
                 visualDensity: VisualDensity.compact,

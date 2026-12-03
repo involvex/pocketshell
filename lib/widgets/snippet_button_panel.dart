@@ -2,10 +2,52 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
+import '../models/snippet.dart';
 import '../providers/ssh_provider.dart';
 import '../providers/snippet_provider.dart';
 import '../screens/snippet_config_screen.dart';
+import '../utils/snippet_placeholder_utils.dart';
 import '../utils/terminal_enter_mapping.dart';
+import 'snippet_placeholder_dialog.dart';
+
+Future<void> insertSnippetIntoActiveSession(
+  BuildContext context,
+  Snippet snippet,
+) async {
+  final ssh = Provider.of<SSHProvider>(context, listen: false);
+  final active = ssh.activeSession;
+  if (active == null || !active.isConnected || active.shellSession == null) {
+    return;
+  }
+
+  var content = snippet.content;
+  if (snippetHasPlaceholders(content)) {
+    final expanded = await promptSnippetPlaceholders(
+      context,
+      template: content,
+      shell: snippetShellForCategory(snippet.category),
+      title: snippet.name,
+    );
+    if (expanded == null) {
+      return;
+    }
+    content = expanded;
+  }
+
+  if (!context.mounted) {
+    return;
+  }
+  final session = ssh.activeSession;
+  if (session == null || !session.isConnected || session.shellSession == null) {
+    return;
+  }
+  session.shellSession!.stdin.add(
+    utf8.encode(
+      withEnterSuffix(content, ssh.terminalEnterSends),
+    ),
+  );
+}
 
 class SnippetButtonPanel extends StatefulWidget {
   const SnippetButtonPanel({super.key});
@@ -73,19 +115,8 @@ class _SnippetButtonPanelState extends State<SnippetButtonPanel> {
                                     materialTapTargetSize:
                                         MaterialTapTargetSize.shrinkWrap,
                                     onPressed: () {
-                                      final active = ssh.activeSession;
-                                      if (active != null &&
-                                          active.isConnected &&
-                                          active.shellSession != null) {
-                                        active.shellSession!.stdin.add(
-                                          utf8.encode(
-                                            withEnterSuffix(
-                                              s.content,
-                                              ssh.terminalEnterSends,
-                                            ),
-                                          ),
-                                        );
-                                      }
+                                      // ignore: unawaited_futures
+                                      insertSnippetIntoActiveSession(context, s);
                                     },
                                     backgroundColor: Theme.of(context)
                                         .colorScheme
@@ -137,17 +168,22 @@ class _SnippetButtonPanelState extends State<SnippetButtonPanel> {
     );
   }
 
-  void _showSnippetSelection(BuildContext context) {
+  void _showSnippetSelection(BuildContext hostContext) {
     showModalBottomSheet<void>(
-      context: context,
+      context: hostContext,
       isScrollControlled: true,
-      builder: (context) => const _SnippetSelectionSheet(),
+      builder: (sheetContext) => _SnippetSelectionSheet(
+        hostContext: hostContext,
+      ),
     );
   }
 }
 
 class _SnippetSelectionSheet extends StatelessWidget {
-  const _SnippetSelectionSheet();
+  const _SnippetSelectionSheet({required this.hostContext});
+
+  /// Parent context used after the sheet closes (dialogs / Provider).
+  final BuildContext hostContext;
 
   @override
   Widget build(BuildContext context) {
@@ -186,7 +222,7 @@ class _SnippetSelectionSheet extends StatelessWidget {
                       onPressed: () {
                         Navigator.pop(context);
                         Navigator.push(
-                          context,
+                          hostContext,
                           MaterialPageRoute(
                               builder: (context) =>
                                   const SnippetConfigScreen()),
@@ -226,21 +262,15 @@ class _SnippetSelectionSheet extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall,
                           ),
-                          onTap: () {
-                            final active = ssh.activeSession;
-                            if (active != null &&
-                                active.isConnected &&
-                                active.shellSession != null) {
-                              active.shellSession!.stdin.add(
-                                utf8.encode(
-                                  withEnterSuffix(
-                                    snippet.content,
-                                    ssh.terminalEnterSends,
-                                  ),
-                                ),
-                              );
-                            }
+                          onTap: () async {
                             Navigator.pop(context);
+                            if (!hostContext.mounted) {
+                              return;
+                            }
+                            await insertSnippetIntoActiveSession(
+                              hostContext,
+                              snippet,
+                            );
                           },
                         );
                       },

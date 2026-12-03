@@ -57,4 +57,26 @@ class ConnectionForegroundService {
       // Native layer unavailable in tests or unsupported builds.
     }
   }
+
+  /// Posts a low-priority notification when an agent turn finishes in the
+  /// background. Tap opens Agents via [deepLink] (`sshapp://widget/agent?...`).
+  static Future<void> notifyAgentFinished({
+    required String title,
+    required String body,
+    required String deepLink,
+  }) async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<void>(
+        'notifyAgentFinished',
+        <String, dynamic>{
+          'title': title,
+          'body': body,
+          'deepLink': deepLink,
+        },
+      );
+    } on PlatformException {
+      // Native layer unavailable in tests or unsupported builds.
+    }
+  }
 }

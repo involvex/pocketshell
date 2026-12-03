@@ -41,6 +41,9 @@ class SessionEntry {
   int reconnectAttempts;
   String? lastError;
   DateTime? lastActivityAt;
+
+  /// Wall-clock time of the most recent successful connect (null when down).
+  DateTime? connectedAt;
   final List<ActivePortForward> activeForwards = <ActivePortForward>[];
 
   SessionEntry({
@@ -55,7 +58,8 @@ class SessionEntry {
         shouldReconnectOnResume = false,
         suppressAutoReconnect = false,
         reconnectAttempts = 0,
-        lastError = null;
+        lastError = null,
+        connectedAt = null;
 
   void touch() {
     lastActivityAt = DateTime.now();

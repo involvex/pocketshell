@@ -14,10 +14,14 @@ class WidgetLaunchAction {
   const WidgetLaunchAction({
     required this.kind,
     required this.profileId,
+    this.sessionId,
   });
 
   final WidgetLaunchKind kind;
   final String profileId;
+
+  /// Optional OpenCode session to open after connecting (agent launches).
+  final String? sessionId;
 }
 
 class WidgetLaunchHandler {
@@ -33,6 +37,9 @@ class WidgetLaunchHandler {
     if (profileId == null || profileId.isEmpty) {
       return null;
     }
+    final sessionId = uri.queryParameters['sessionId'];
+    final resolvedSession =
+        (sessionId != null && sessionId.isNotEmpty) ? sessionId : null;
 
     final path = uri.path;
     if (path == '/ssh' || path == 'ssh') {
@@ -45,6 +52,7 @@ class WidgetLaunchHandler {
       return WidgetLaunchAction(
         kind: WidgetLaunchKind.agent,
         profileId: profileId,
+        sessionId: resolvedSession,
       );
     }
     return null;
@@ -96,7 +104,18 @@ class WidgetLaunchHandler {
             }
             return;
           }
-          await agent.connectFromProfileAndOpenRecent(profile);
+          final connection = await agent.connectFromProfile(profile);
+          final preferredSession = action.sessionId;
+          if (preferredSession != null &&
+              connection.sessions.any((s) => s.id == preferredSession)) {
+            await agent.selectSession(connection.id, preferredSession);
+          } else {
+            final recent =
+                connection.sessions.where((s) => s.id != null).firstOrNull;
+            if (recent?.id != null) {
+              await agent.selectSession(connection.id, recent!.id!);
+            }
+          }
           onTabSelected?.call(AppTab.agents);
       }
     } catch (e) {

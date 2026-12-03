@@ -431,6 +431,7 @@ class SSHProvider extends ChangeNotifier {
       entry.lastError = null;
       entry.shouldReconnectOnResume = true;
       entry.reconnectAttempts = 0;
+      entry.connectedAt = DateTime.now();
       entry.touch();
       addLog('Connected: ${entry.name}');
       await _startEnabledForwards(entry);
@@ -485,6 +486,7 @@ class SSHProvider extends ChangeNotifier {
         'Connection failed for ${profile.host}:${profile.port} — $safeError',
       );
       entry.isConnected = false;
+      entry.connectedAt = null;
       entry.lastError = safeError;
       await entry.closeForwards();
       entry.client?.close();
@@ -766,6 +768,7 @@ class SSHProvider extends ChangeNotifier {
       entry.jumpClient?.close();
       entry.jumpClient = null;
       entry.isConnected = false;
+      entry.connectedAt = null;
       entry.disconnectedWhileBackgrounded = false;
       entry.terminal = Terminal();
       notifyListeners();
@@ -781,6 +784,7 @@ class SSHProvider extends ChangeNotifier {
     addLog('Session ${entry.name} closed');
     if (entry.suppressAutoReconnect) {
       entry.isConnected = false;
+      entry.connectedAt = null;
       await entry.closeForwards();
       notifyListeners();
       return;
@@ -800,6 +804,7 @@ class SSHProvider extends ChangeNotifier {
       entry.jumpClient = null;
       entry.shellSession = null;
       entry.isConnected = false;
+      entry.connectedAt = null;
       await entry.closeForwards();
       notifyListeners();
       return;
@@ -809,6 +814,7 @@ class SSHProvider extends ChangeNotifier {
       entry.disconnectedWhileBackgrounded = true;
     }
     entry.isConnected = false;
+    entry.connectedAt = null;
     entry.shellSession = null;
     await entry.closeForwards();
     notifyListeners();
