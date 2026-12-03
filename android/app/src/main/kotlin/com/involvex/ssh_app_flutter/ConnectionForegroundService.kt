@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
@@ -96,6 +97,9 @@ class ConnectionForegroundService : Service() {
     companion object {
         const val CHANNEL_ID = "ssh_app_connections"
         const val NOTIFICATION_ID = 1001
+        const val AGENT_CHANNEL_ID = "ssh_app_agent_updates"
+        const val AGENT_FINISHED_NOTIFICATION_ID = 1002
+        private const val AGENT_FINISHED_REQUEST_CODE = 2002
         const val EXTRA_CONNECTION_COUNT = "connectionCount"
         const val EXTRA_PROMINENT = "prominent"
         const val ACTION_STOP = "com.involvex.ssh_app.STOP_FGS"
@@ -135,6 +139,66 @@ class ConnectionForegroundService : Service() {
                 action = ACTION_STOP
             }
             context.startService(intent)
+        }
+
+        /**
+         * One-shot low-priority notification when an agent turn finishes while
+         * the app is backgrounded. Tap opens [deepLink] when provided.
+         */
+        fun notifyAgentFinished(
+            context: Context,
+            title: String,
+            body: String,
+            deepLink: String?,
+        ) {
+            ensureAgentChannel(context)
+            // Use the same launch action as home widgets so Flutter's
+            // HomeWidget.widgetClicked / initiallyLaunchedFromHomeWidget fire.
+            val launchIntent = Intent(context, MainActivity::class.java).apply {
+                action = "es.antonborri.home_widget.action.LAUNCH"
+                if (!deepLink.isNullOrBlank()) {
+                    data = Uri.parse(deepLink)
+                }
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val pendingIntent = PendingIntent.getActivity(
+                context,
+                AGENT_FINISHED_REQUEST_CODE,
+                launchIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val notification = NotificationCompat.Builder(context, AGENT_CHANNEL_ID)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(true)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .build()
+            val manager =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.notify(AGENT_FINISHED_NOTIFICATION_ID, notification)
+        }
+
+        private fun ensureAgentChannel(context: Context) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val manager =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val existing = manager.getNotificationChannel(AGENT_CHANNEL_ID)
+            if (existing != null) return
+            val channel = NotificationChannel(
+                AGENT_CHANNEL_ID,
+                "Agent updates",
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = "Notifies when an OpenCode agent turn finishes"
+                setShowBadge(true)
+            }
+            manager.createNotificationChannel(channel)
         }
     }
 }

@@ -69,6 +69,18 @@ class MainActivity : FlutterActivity() {
                     ConnectionForegroundService.stop(this)
                     result.success(null)
                 }
+                "notifyAgentFinished" -> {
+                    val title = call.argument<String>("title") ?: "Agent finished"
+                    val body = call.argument<String>("body") ?: ""
+                    val deepLink = call.argument<String>("deepLink")
+                    ConnectionForegroundService.notifyAgentFinished(
+                        this,
+                        title,
+                        body,
+                        deepLink,
+                    )
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }

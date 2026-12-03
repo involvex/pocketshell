@@ -6,8 +6,10 @@ Connect to remote hosts with password, private-key, or keyboard-interactive
 (2FA/TOTP) auth. Profiles can use a jump host (ProxyJump), named local port
 forwards (including an RDP preset), and Wake-on-LAN via a saved MAC. Dropped
 links auto-reconnect in the foreground with backoff; a clean remote `exit`
-stays down. The built-in xterm terminal supports colors, scrollback, and a
-shortcut bar for Ctrl, Alt, arrows, and custom snippets (Unix plus PowerShell).
+stays down. The built-in xterm terminal supports colors, scrollback (search +
+share/export), and a shortcut bar for Ctrl, Alt, arrows, and custom snippets
+(Unix plus PowerShell, with `${1:label}` placeholders). Long-press a session
+chip for health details (uptime, reconnects, last error, active forwards).
 Profiles can be searched, pinned as favorites, duplicated, or imported from
 the host’s `~/.ssh/config` over an active SFTP session (including ProxyJump,
 LocalForward, and IdentityFile PEM pull when resolvable). PuTTY `.ppk` keys
@@ -33,7 +35,10 @@ Split terminal|files “workstation” layout remains out of scope.
 
 The **Agents** tab talks to an OpenCode HTTP API on the connected host.
 Sessions are scoped by project directory; slash commands handle model and
-provider configuration (`/model`, `/models`, `/connect`, `/agent`).
+provider configuration (`/model`, `/models`, `/connect`, `/agent`). Prompts
+typed while offline are queued and flushed on reconnect. When a turn finishes
+in the background, Android posts a low-priority notification that opens the
+session.
 
 When OpenCode listens only on the Windows host loopback, enable **Tunnel agent
 over SSH** on the profile: the app opens an SSH local forward to

@@ -7,9 +7,12 @@ import 'package:uuid/uuid.dart';
 import '../models/agent_connection.dart';
 import '../models/agent_permission_request.dart';
 import '../models/agent_prompt_attachment.dart';
+import '../models/pending_agent_prompt.dart';
 import '../models/ssh_profile.dart';
 import '../providers/ssh_provider.dart';
+import '../services/app_lifecycle_service.dart';
 import '../services/config_repository.dart';
+import '../services/connection_foreground_service.dart';
 import '../services/opencode_connection_service.dart';
 import '../services/opencode_v2_mappers.dart';
 import '../services/ssh_local_forward.dart';
@@ -384,6 +387,16 @@ class AgentProvider extends ChangeNotifier {
     final trimmed = text.trim();
     if (trimmed.isEmpty && attachments.isEmpty) return;
 
+    if (!connection.isConnected) {
+      _enqueuePrompt(
+        connection,
+        text: trimmed,
+        attachments: attachments,
+        reason: 'offline',
+      );
+      return;
+    }
+
     connection.isSending = true;
     notifyListeners();
 
@@ -401,10 +414,41 @@ class AgentProvider extends ChangeNotifier {
           trimmed,
           files: files.isEmpty ? null : files,
         );
+        connection.busySessionIds.add(sessionId);
         onLog?.call('Agent prompt sent to ${connection.profile.name}');
+      }
+    } catch (e) {
+      if (!connection.isConnected || _looksLikeTransportError(e)) {
+        connection.isConnected = false;
+        _enqueuePrompt(
+          connection,
+          text: trimmed,
+          attachments: attachments,
+          reason: 'send failed',
+        );
+        onLog?.call(
+          'Agent prompt queued after send failure: '
+          '${redactErrorForDisplay(e)}',
+        );
+      } else {
+        onLog?.call(
+          'Agent prompt failed: ${redactErrorForDisplay(e)}',
+        );
+        rethrow;
       }
     } finally {
       connection.isSending = false;
+      notifyListeners();
+    }
+  }
+
+  /// Drops a queued prompt without sending it.
+  void removePendingPrompt(String connectionId, String promptId) {
+    final connection = _findConnection(connectionId);
+    if (connection == null) return;
+    final before = connection.pendingPrompts.length;
+    connection.pendingPrompts.removeWhere((p) => p.id == promptId);
+    if (connection.pendingPrompts.length != before) {
       notifyListeners();
     }
   }
@@ -576,6 +620,7 @@ class AgentProvider extends ChangeNotifier {
     for (final connection in _connections) {
       if (connection.isConnected) {
         await connection.service.reconnectEventsIfNeeded();
+        await _flushPendingPrompts(connection);
         continue;
       }
 
@@ -584,6 +629,7 @@ class AgentProvider extends ChangeNotifier {
         await connection.service.reconnectEvents();
         connection.isConnected = true;
         onLog?.call('Agent reconnected: ${connection.profile.name}');
+        await _flushPendingPrompts(connection);
       } catch (e) {
         onLog?.call(
           'Agent reconnect failed for ${connection.profile.name}: '
@@ -711,6 +757,26 @@ class AgentProvider extends ChangeNotifier {
       notifyListeners();
     }
 
+    if (_isSessionIdleEvent(type)) {
+      final connection = _findConnection(connectionId);
+      if (connection != null) {
+        final sessionId = props['sessionID'] as String? ??
+            props['sessionId'] as String? ??
+            connection.activeSessionId;
+        if (sessionId != null && sessionId.isNotEmpty) {
+          final wasBusy = connection.busySessionIds.remove(sessionId);
+          if (wasBusy) {
+            // ignore: unawaited_futures
+            _notifyAgentFinishedIfBackgrounded(
+              connection,
+              sessionId: sessionId,
+            );
+          }
+          notifyListeners();
+        }
+      }
+    }
+
     if (shouldReloadMessagesForEvent(type)) {
       _scheduleReloadMessages(connectionId);
     }
@@ -718,6 +784,115 @@ class AgentProvider extends ChangeNotifier {
       // ignore: unawaited_futures
       refreshSessions(connectionId);
     }
+  }
+
+  bool _isSessionIdleEvent(String type) {
+    return type == 'session.idle' ||
+        (type.startsWith('session.') && type.contains('idle'));
+  }
+
+  void _enqueuePrompt(
+    AgentConnection connection, {
+    required String text,
+    required List<AgentPromptAttachment> attachments,
+    required String reason,
+  }) {
+    connection.pendingPrompts.add(
+      PendingAgentPrompt(text: text, attachments: attachments),
+    );
+    onLog?.call(
+      'Agent prompt queued (${connection.pendingPrompts.length}) '
+      'for ${connection.profile.name} ($reason)',
+    );
+    notifyListeners();
+  }
+
+  Future<void> _flushPendingPrompts(AgentConnection connection) async {
+    if (!connection.isConnected || connection.pendingPrompts.isEmpty) {
+      return;
+    }
+    final sessionId = connection.activeSessionId;
+    if (sessionId == null || sessionId.isEmpty) {
+      onLog?.call(
+        'Agent queue kept for ${connection.profile.name}: no active session',
+      );
+      return;
+    }
+
+    while (connection.pendingPrompts.isNotEmpty && connection.isConnected) {
+      final pending = connection.pendingPrompts.first;
+      try {
+        connection.isSending = true;
+        notifyListeners();
+        final trimmed = pending.text.trim();
+        if (isSlashCommand(trimmed)) {
+          await connection.service.executeCommand(sessionId, trimmed);
+        } else {
+          final files = pending.attachments
+              .map((AgentPromptAttachment a) => a.apiPayload)
+              .toList(growable: false);
+          await connection.service.sendMessageAsync(
+            sessionId,
+            trimmed,
+            files: files.isEmpty ? null : files,
+          );
+          connection.busySessionIds.add(sessionId);
+        }
+        connection.pendingPrompts.removeAt(0);
+        onLog?.call(
+          'Agent queued prompt flushed '
+          '(${connection.pendingPrompts.length} left)',
+        );
+      } catch (e) {
+        onLog?.call(
+          'Agent queue flush paused: ${redactErrorForDisplay(e)}',
+        );
+        connection.isConnected = false;
+        break;
+      } finally {
+        connection.isSending = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  bool _looksLikeTransportError(Object error) {
+    final text = error.toString().toLowerCase();
+    return text.contains('socket') ||
+        text.contains('connection') ||
+        text.contains('network') ||
+        text.contains('timeout') ||
+        text.contains('closed') ||
+        text.contains('unreachable') ||
+        text.contains('failed host lookup') ||
+        text.contains('connection refused');
+  }
+
+  Future<void> _notifyAgentFinishedIfBackgrounded(
+    AgentConnection connection, {
+    required String sessionId,
+  }) async {
+    if (!AppLifecycleService.isInBackground) {
+      return;
+    }
+
+    String title = sessionId;
+    for (final session in connection.sessions) {
+      if (session.id == sessionId) {
+        title = session.title ?? sessionId;
+        break;
+      }
+    }
+
+    final profileId = connection.profile.id;
+    final deepLink =
+        'sshapp://widget/agent?profileId=$profileId&sessionId=$sessionId';
+    await ConnectionForegroundService.notifyAgentFinished(
+      title: 'Agent finished',
+      body: '${connection.profile.name}: $title',
+      deepLink: deepLink,
+    );
+    onLog?.call('Agent finished notification: $title');
   }
 
   void _scheduleReloadMessages(String connectionId) {

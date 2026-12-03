@@ -56,7 +56,10 @@ class Snippet {
             name: 'Top processes', content: 'top -b -n 1', category: 'System'),
         Snippet(name: 'Network info', content: 'ip addr', category: 'Network'),
         Snippet(
-            name: 'Ping', content: 'ping -c 4 8.8.8.8', category: 'Network'),
+          name: 'Ping',
+          content: r'ping -c 4 ${1:host}',
+          category: 'Network',
+        ),
       ];
 
   /// PowerShell pack for Windows OpenSSH hosts.
@@ -100,7 +103,7 @@ class Snippet {
         ),
         Snippet(
           name: 'Ping',
-          content: 'Test-Connection -Count 4 8.8.8.8',
+          content: r'Test-Connection -Count 4 ${1:host}',
           category: 'PowerShell',
         ),
       ];
