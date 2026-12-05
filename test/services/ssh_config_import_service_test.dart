@@ -353,7 +353,12 @@ class _RecordingSftp implements SftpFileSystem {
   }
 
   @override
-  Future<void> setPermissions(String path, int mode) {
+  Future<void> setPermissions(
+    String path,
+    int mode, {
+    int? userID,
+    int? groupID,
+  }) {
     throw UnimplementedError();
   }
 

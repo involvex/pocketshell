@@ -55,7 +55,7 @@ class _SftpBrowserState extends State<SftpBrowser> {
       return;
     }
 
-    _controller = SftpController(client: client);
+    _controller = SftpController(client: client)..browserVisible = true;
     unawaited(_bootstrap());
   }
 
@@ -316,11 +316,13 @@ class _SftpBrowserState extends State<SftpBrowser> {
       context: context,
       entry: entry,
       initialMode: mode,
-      onApply: (int appliedMode, bool recursive) {
+      onApply: (SftpPermissionsApply apply) {
         return controller.setPermissions(
           entry,
-          appliedMode,
-          recursive: recursive,
+          apply.mode,
+          recursive: apply.recursive,
+          userID: apply.userID,
+          groupID: apply.groupID,
         );
       },
     );
@@ -408,6 +410,7 @@ class _SftpBrowserState extends State<SftpBrowser> {
 
   @override
   void dispose() {
+    _controller?.browserVisible = false;
     _controller?.dispose();
     super.dispose();
   }
@@ -462,6 +465,8 @@ class _SftpBrowserState extends State<SftpBrowser> {
                 onVerifyTransfersChanged: (bool value) {
                   controller.verifyTransfers = value;
                 },
+                showHiddenFiles: controller.showHiddenFiles,
+                onShowHiddenFilesChanged: controller.setShowHiddenFiles,
               ),
               if (controller.selectionMode)
                 Material(

@@ -100,6 +100,8 @@ class ConnectionForegroundService : Service() {
         const val AGENT_CHANNEL_ID = "ssh_app_agent_updates"
         const val AGENT_FINISHED_NOTIFICATION_ID = 1002
         private const val AGENT_FINISHED_REQUEST_CODE = 2002
+        const val TRANSFER_FINISHED_NOTIFICATION_ID = 1003
+        private const val TRANSFER_FINISHED_REQUEST_CODE = 2003
         const val EXTRA_CONNECTION_COUNT = "connectionCount"
         const val EXTRA_PROMINENT = "prominent"
         const val ACTION_STOP = "com.involvex.ssh_app.STOP_FGS"
@@ -184,6 +186,43 @@ class ConnectionForegroundService : Service() {
             manager.notify(AGENT_FINISHED_NOTIFICATION_ID, notification)
         }
 
+        /**
+         * One-shot low-priority notification when an SFTP transfer finishes or
+         * fails while the browser is not in the foreground.
+         */
+        fun notifyTransferFinished(
+            context: Context,
+            title: String,
+            body: String,
+        ) {
+            ensureAgentChannel(context)
+            val launchIntent = Intent(context, MainActivity::class.java).apply {
+                action = "es.antonborri.home_widget.action.LAUNCH"
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val pendingIntent = PendingIntent.getActivity(
+                context,
+                TRANSFER_FINISHED_REQUEST_CODE,
+                launchIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val notification = NotificationCompat.Builder(context, AGENT_CHANNEL_ID)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(true)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .build()
+            val manager =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.notify(TRANSFER_FINISHED_NOTIFICATION_ID, notification)
+        }
+
         private fun ensureAgentChannel(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
             val manager =
@@ -195,7 +234,8 @@ class ConnectionForegroundService : Service() {
                 "Agent updates",
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = "Notifies when an OpenCode agent turn finishes"
+                description =
+                    "Notifies when an OpenCode agent turn or SFTP transfer finishes"
                 setShowBadge(true)
             }
             manager.createNotificationChannel(channel)

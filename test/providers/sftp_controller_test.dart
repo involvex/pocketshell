@@ -307,6 +307,100 @@ void main() {
 
       await first;
     });
+
+    test('hides dotfiles when showHiddenFiles is false', () async {
+      await loadPrefs();
+      final controller = SftpController(
+        helper: FakeSftpFileSystem(
+          directories: <String, List<RemoteFsEntry>>{
+            'C:/': const <RemoteFsEntry>[
+              RemoteFsEntry(name: '.env', isDirectory: false, size: 1),
+              RemoteFsEntry(name: 'readme.txt', isDirectory: false, size: 2),
+            ],
+          },
+        ),
+      );
+      await controller.navigateTo('C:/');
+
+      expect(
+        controller.visibleEntries.map((RemoteFsEntry e) => e.name),
+        containsAll(<String>['.env', 'readme.txt']),
+      );
+
+      controller.setShowHiddenFiles(false);
+
+      expect(
+        controller.visibleEntries.map((RemoteFsEntry e) => e.name).toList(),
+        <String>['readme.txt'],
+      );
+    });
+
+    test('does not navigate into symbolic links on open', () async {
+      await loadPrefs();
+      final controller = SftpController(
+        helper: FakeSftpFileSystem(
+          directories: <String, List<RemoteFsEntry>>{
+            'C:/': const <RemoteFsEntry>[
+              RemoteFsEntry(
+                name: 'docs',
+                isDirectory: true,
+                isSymbolicLink: true,
+                linkTarget: 'C:/real-docs',
+              ),
+            ],
+            'C:/real-docs': const <RemoteFsEntry>[],
+          },
+        ),
+      );
+      await controller.navigateTo('C:/');
+
+      await controller.openEntry(
+        const RemoteFsEntry(
+          name: 'docs',
+          isDirectory: true,
+          isSymbolicLink: true,
+          linkTarget: 'C:/real-docs',
+        ),
+      );
+
+      expect(controller.currentPath, 'C:/');
+    });
+
+    test('applies numeric ownership with mode bits', () async {
+      await loadPrefs();
+      final fake = FakeSftpFileSystem(
+        directories: <String, List<RemoteFsEntry>>{
+          'C:/': const <RemoteFsEntry>[
+            RemoteFsEntry(
+              name: 'a.txt',
+              isDirectory: false,
+              size: 1,
+              userID: 1000,
+              groupID: 1000,
+            ),
+          ],
+        },
+        fileModes: <String, int>{'C:/a.txt': 33188},
+      );
+      final controller = SftpController(helper: fake);
+      await controller.navigateTo('C:/');
+
+      final bool ok = await controller.setPermissions(
+        const RemoteFsEntry(
+          name: 'a.txt',
+          isDirectory: false,
+          userID: 1000,
+          groupID: 1000,
+        ),
+        420,
+        userID: 1001,
+        groupID: 1002,
+      );
+
+      expect(ok, isTrue);
+      expect(fake.lastOwnership['C:/a.txt'], (1001, 1002));
+      expect(fake.fileModes['C:/a.txt'], 420);
+    });
   });
 }
 
@@ -332,6 +426,9 @@ class FakeSftpFileSystem implements SftpFileSystem {
   final List<String> drives;
   final List<String> uploadedPaths = <String>[];
   final List<String> createdDirs = <String>[];
+  final Map<String, (int?, int?)> lastOwnership = <String, (int?, int?)>{};
+
+  Map<String, int> get fileModes => Map<String, int>.unmodifiable(_fileModes);
 
   @override
   Future<void> close() async {}
@@ -376,8 +473,14 @@ class FakeSftpFileSystem implements SftpFileSystem {
   Future<int?> statMode(String path) async => _fileModes[path];
 
   @override
-  Future<void> setPermissions(String path, int mode) async {
+  Future<void> setPermissions(
+    String path,
+    int mode, {
+    int? userID,
+    int? groupID,
+  }) async {
     _fileModes[path] = mode;
+    lastOwnership[path] = (userID, groupID);
   }
 
   @override

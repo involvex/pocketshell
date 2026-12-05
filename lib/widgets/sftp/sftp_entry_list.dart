@@ -172,7 +172,11 @@ class _EntryTile extends StatelessWidget {
 
     return Semantics(
       label: entry.name,
-      hint: entry.isDirectory ? 'Folder' : 'File, ${_formatBytes(entry.size)}',
+      hint: entry.isSymbolicLink
+          ? 'Symbolic link${entry.linkTarget != null ? ', ${entry.linkTarget}' : ''}'
+          : entry.isDirectory
+              ? 'Folder'
+              : 'File, ${_formatBytes(entry.size)}',
       child: ListTile(
         selected: selected,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16),
@@ -183,13 +187,7 @@ class _EntryTile extends StatelessWidget {
                 value: selected,
                 onChanged: (_) => onToggleSelected?.call(entry),
               )
-            : Icon(
-                entry.isParentLink
-                    ? Icons.arrow_upward
-                    : entry.isDirectory
-                        ? Icons.folder_outlined
-                        : Icons.insert_drive_file_outlined,
-              ),
+            : Icon(_entryIcon(entry)),
         title: Text(entry.name),
         subtitle: Text(_buildSubtitle(entry)),
         onTap: () async {
@@ -197,7 +195,7 @@ class _EntryTile extends StatelessWidget {
             onToggleSelected?.call(entry);
             return;
           }
-          if (entry.isDirectory) {
+          if (entry.isDirectory && !entry.isSymbolicLink) {
             await onOpenEntry(entry);
           }
         },
@@ -424,14 +422,33 @@ class _EntryTile extends StatelessWidget {
   }
 }
 
+IconData _entryIcon(RemoteFsEntry entry) {
+  if (entry.isParentLink) {
+    return Icons.arrow_upward;
+  }
+  if (entry.isSymbolicLink) {
+    return Icons.link;
+  }
+  if (entry.isDirectory) {
+    return Icons.folder_outlined;
+  }
+  return Icons.insert_drive_file_outlined;
+}
+
 String _buildSubtitle(RemoteFsEntry entry) {
   if (entry.isParentLink) {
     return 'Parent directory';
   }
 
-  final List<String> details = <String>[
-    entry.isDirectory ? 'Folder' : _formatBytes(entry.size),
-  ];
+  final List<String> details = <String>[];
+  if (entry.isSymbolicLink) {
+    final String? target = entry.linkTarget;
+    details.add(target == null || target.isEmpty ? 'Link' : 'Link → $target');
+  } else if (entry.isDirectory) {
+    details.add('Folder');
+  } else {
+    details.add(_formatBytes(entry.size));
+  }
   if (entry.modifyTime != null) {
     details.add(_formatModifyTime(entry.modifyTime!));
   }

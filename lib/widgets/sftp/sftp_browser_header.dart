@@ -21,6 +21,8 @@ class SftpBrowserHeader extends StatefulWidget {
     this.onUploadDirectory,
     this.verifyTransfers = true,
     this.onVerifyTransfersChanged,
+    this.showHiddenFiles = true,
+    this.onShowHiddenFilesChanged,
     this.showSectionTitle = true,
     this.compactWidthBreakpoint = 480,
     super.key,
@@ -42,6 +44,8 @@ class SftpBrowserHeader extends StatefulWidget {
   final Future<void> Function()? onUploadDirectory;
   final bool verifyTransfers;
   final ValueChanged<bool>? onVerifyTransfersChanged;
+  final bool showHiddenFiles;
+  final ValueChanged<bool>? onShowHiddenFilesChanged;
   final bool showSectionTitle;
   final double compactWidthBreakpoint;
 
@@ -228,6 +232,20 @@ class _SftpBrowserHeaderState extends State<SftpBrowserHeader> {
               color: widget.verifyTransfers
                   ? Theme.of(context).colorScheme.primary
                   : null,
+            ),
+          ),
+        if (widget.onShowHiddenFilesChanged != null)
+          IconButton(
+            tooltip: widget.showHiddenFiles
+                ? 'Hide dotfiles'
+                : 'Show dotfiles',
+            onPressed: () {
+              widget.onShowHiddenFilesChanged?.call(!widget.showHiddenFiles);
+            },
+            icon: Icon(
+              widget.showHiddenFiles
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
             ),
           ),
         if (widget.onCreateDirectory != null)

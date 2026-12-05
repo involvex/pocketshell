@@ -6,7 +6,9 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ssh_app/models/remote_fs_entry.dart';
 import 'package:ssh_app/models/sftp_transfer_job.dart';
+import 'package:ssh_app/services/app_lifecycle_service.dart';
 import 'package:ssh_app/services/config_repository.dart';
+import 'package:ssh_app/services/connection_foreground_service.dart';
 import 'package:ssh_app/services/sftp_checksum_service.dart';
 import 'package:ssh_app/services/sftp_helper.dart';
 import 'package:ssh_app/utils/error_redaction.dart';
@@ -44,6 +46,8 @@ class SftpController extends ChangeNotifier {
   String _filterTerm = '';
   RemoteFsSortField _sortField = RemoteFsSortField.name;
   bool _sortAscending = true;
+  bool _showHiddenFiles = true;
+  bool _browserVisible = false;
 
   int? _transferBytes;
   int? _transferTotal;
@@ -62,6 +66,7 @@ class SftpController extends ChangeNotifier {
   String get filterTerm => _filterTerm;
   RemoteFsSortField get sortField => _sortField;
   bool get sortAscending => _sortAscending;
+  bool get showHiddenFiles => _showHiddenFiles;
 
   int? get transferBytes => _transferBytes;
   int? get transferTotal => _transferTotal;
@@ -91,12 +96,17 @@ class SftpController extends ChangeNotifier {
       .toList(growable: false);
 
   List<RemoteFsEntry> get visibleEntries {
-    final entries = applyRemoteFsView(
+    var entries = applyRemoteFsView(
       _raw,
       filter: _filterTerm,
       field: _sortField,
       ascending: _sortAscending,
     );
+    if (!_showHiddenFiles) {
+      entries = entries
+          .where((RemoteFsEntry entry) => !entry.isHidden)
+          .toList(growable: false);
+    }
     if (RemotePath.isRoot(_currentPath)) {
       return List<RemoteFsEntry>.unmodifiable(entries);
     }
@@ -104,6 +114,19 @@ class SftpController extends ChangeNotifier {
       const RemoteFsEntry(name: '..', isDirectory: true),
       ...entries,
     ];
+  }
+
+  /// Marks whether the SFTP browser UI is currently showing this controller.
+  set browserVisible(bool visible) {
+    _browserVisible = visible;
+  }
+
+  void setShowHiddenFiles(bool value) {
+    if (_showHiddenFiles == value) {
+      return;
+    }
+    _showHiddenFiles = value;
+    notifyListeners();
   }
 
   Future<void> init({String? initialPath}) async {
@@ -175,7 +198,8 @@ class SftpController extends ChangeNotifier {
   }
 
   Future<void> openEntry(RemoteFsEntry entry) async {
-    if (!entry.isDirectory) {
+    // Symlinks are shown for inspection but not followed on tap.
+    if (entry.isSymbolicLink || !entry.isDirectory) {
       return;
     }
     if (entry.isParentLink) {
@@ -558,20 +582,35 @@ class SftpController extends ChangeNotifier {
     RemoteFsEntry entry,
     int mode, {
     bool recursive = false,
+    int? userID,
+    int? groupID,
   }) async {
     if (entry.isParentLink) {
       return false;
     }
     final String path = remotePathForEntry(entry);
     if (!recursive || !entry.isDirectory) {
-      return _runMutation(() => _helper.setPermissions(path, mode));
+      return _runMutation(
+        () => _helper.setPermissions(
+          path,
+          mode,
+          userID: userID,
+          groupID: groupID,
+        ),
+      );
     }
 
     _loading = true;
     _error = null;
     notifyListeners();
     try {
-      await _helper.setPermissions(path, mode);
+      await _helper.setPermissions(
+        path,
+        mode,
+        userID: userID,
+        groupID: groupID,
+      );
+      // Recursive apply updates mode bits only; ownership stays on the root.
       await _setPermissionsRecursive(path, mode);
       await _loadAndPersistCurrentPath();
       return true;
@@ -660,6 +699,7 @@ class SftpController extends ChangeNotifier {
             await _loadAndPersistCurrentPath();
           }
           next.completeSuccess();
+          await _notifyTransferFinishedIfNeeded(next);
         }
       } catch (e) {
         final String safeError = redactErrorForDisplay(e);
@@ -672,6 +712,7 @@ class SftpController extends ChangeNotifier {
           next.error = safeError;
           _error = safeError;
           next.completeFailure(false);
+          await _notifyTransferFinishedIfNeeded(next);
         }
         if (next.direction == SftpTransferDirection.download &&
             !next.isDirectoryTree) {
@@ -1026,9 +1067,31 @@ class SftpController extends ChangeNotifier {
     }
   }
 
+  Future<void> _notifyTransferFinishedIfNeeded(SftpTransferJob job) async {
+    if (_disposed) {
+      return;
+    }
+    // Skip when the browser banner is already visible in the foreground.
+    if (_browserVisible && !AppLifecycleService.isInBackground) {
+      return;
+    }
+    final bool failed = job.status == SftpTransferStatus.failed;
+    final String verb = job.direction == SftpTransferDirection.upload
+        ? (failed ? 'Upload failed' : 'Upload finished')
+        : (failed ? 'Download failed' : 'Download finished');
+    final String body = failed
+        ? '${job.label}: ${job.error ?? 'Transfer failed'}'
+        : job.label;
+    await ConnectionForegroundService.notifyTransferFinished(
+      title: verb,
+      body: body,
+    );
+  }
+
   @override
   void dispose() {
     _disposed = true;
+    _browserVisible = false;
     _progressThrottleTimer?.cancel();
     _cancel?.cancel();
     _helper.close();

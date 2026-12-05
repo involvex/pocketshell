@@ -98,11 +98,11 @@ Record session I/O to a local file (asciicast-compatible), replay in-app, share 
 
 ## 4. SFTP / file workflows (P1)
 
-### 4.1 Background transfer queue with resume (P1, M) — **SHIPPED** (sequential queue + download resume; system notification still open)
-Today transfers are modal and cancellable only. Add a persistent queue (per session): pause/resume, retry on reconnect, chunked resume via offset, system notification with progress. `SftpCancelToken` + `_transferBytes` plumbing already exists — extend it.
+### 4.1 Background transfer queue with resume (P1, M) — **SHIPPED** (sequential queue + download resume + done/fail notification)
+Today transfers are modal and cancellable only. Add a persistent queue (per session): pause/resume, retry on reconnect, chunked resume via offset, system notification with progress. `SftpCancelToken` + `_transferBytes` plumbing already exists — extend it. Live progress percentage still open.
 
-### 4.2 Permission + ownership editor (P1, S) — **SHIPPED** (chmod UI; chown still open)
-Numeric/symbolic chmod UI, recursive option, chown where permitted. Missing today; required for daily-driver server use (CHANGELOG 1.2.0 claims daily-driver UX).
+### 4.2 Permission + ownership editor (P1, S) — **SHIPPED** (chmod UI + numeric uid/gid)
+Numeric/symbolic chmod UI, recursive option, numeric chown when the server reports uid/gid. Name-based chown still open.
 
 ### 4.3 Checksum verify after transfer (P1, S) — **SHIPPED**
 SHA-256 compare (remote `sha256sum` via SSH exec vs local hash) with pass/fail badge in `sftp_transfer_banner.dart`. Catches truncated uploads on flaky mobile networks.
@@ -110,7 +110,7 @@ SHA-256 compare (remote `sha256sum` via SSH exec vs local hash) with pass/fail b
 ### 4.4 Archive handling (P1, M)
 Remote zip/tar create + extract (via SSH exec with fallback error message on Windows hosts without `tar`), download-as-zip for multi-select. Pairs with existing multi-select in `SftpController.selectedNames`.
 
-### 4.5 Symlink + hidden-file support (P1, S)
+### 4.5 Symlink + hidden-file support (P1, S) — **SHIPPED** (link target + hide-dotfiles; resolve-then-open still open)
 Show symlink targets, toggle hidden files, resolve-then-open. Small model change in `RemoteFsEntry` + `SftpHelper` listing flags.
 
 ### 4.6 Edit remote file in place (P1, M) — **SHIPPED** (atomic temp+rename + `.bak`)

@@ -27,7 +27,12 @@ abstract interface class SftpFileSystem {
     bool resumeFromLocal = false,
   });
   Future<int?> statMode(String path);
-  Future<void> setPermissions(String path, int mode);
+  Future<void> setPermissions(
+    String path,
+    int mode, {
+    int? userID,
+    int? groupID,
+  });
   Future<void> upload(
     File localFile,
     String remotePath, {
@@ -79,10 +84,15 @@ class SftpHelper implements SftpFileSystem {
     RemotePath.assertNoTraversal(normalizedPath);
     final names = await sftp.listdir(normalizedPath);
     final entries = <RemoteFsEntry>[];
+    final linkIndexes = <int>[];
     for (final name in names) {
       final filename = name.filename.toString();
       if (filename == '.' || filename == '..') {
         continue;
+      }
+      final bool isLink = name.attr.isSymbolicLink;
+      if (isLink) {
+        linkIndexes.add(entries.length);
       }
       entries.add(
         RemoteFsEntry(
@@ -90,7 +100,25 @@ class SftpHelper implements SftpFileSystem {
           isDirectory: name.attr.isDirectory,
           size: name.attr.size,
           modifyTime: name.attr.modifyTime,
+          isSymbolicLink: isLink,
+          userID: name.attr.userID,
+          groupID: name.attr.groupID,
         ),
+      );
+    }
+    if (linkIndexes.isNotEmpty) {
+      await Future.wait(
+        linkIndexes.map((int index) async {
+          final RemoteFsEntry entry = entries[index];
+          try {
+            final String target = await sftp.readlink(
+              RemotePath.join(normalizedPath, entry.name),
+            );
+            entries[index] = entry.copyWith(linkTarget: target);
+          } catch (_) {
+            // Keep the row without a target when readlink fails.
+          }
+        }),
       );
     }
     return entries;
@@ -203,7 +231,12 @@ class SftpHelper implements SftpFileSystem {
   }
 
   @override
-  Future<void> setPermissions(String path, int mode) async {
+  Future<void> setPermissions(
+    String path,
+    int mode, {
+    int? userID,
+    int? groupID,
+  }) async {
     // Soft-fail for hosts that reject mode bits (common on Windows OpenSSH).
     try {
       final sftp = await _sftp();
@@ -211,7 +244,11 @@ class SftpHelper implements SftpFileSystem {
       RemotePath.assertNoTraversal(normalizedPath);
       await sftp.setStat(
         normalizedPath,
-        SftpFileAttrs(mode: SftpFileMode.value(mode)),
+        SftpFileAttrs(
+          mode: SftpFileMode.value(mode),
+          userID: userID,
+          groupID: groupID,
+        ),
       );
     } catch (_) {
       throw StateError('Permissions not supported');
