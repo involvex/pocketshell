@@ -25,9 +25,11 @@ edits save atomically (temp + rename, optional `.bak`). The Agents tab reuses
 SFTP to pick an OpenCode project directory on the same host and to write
 `opencode.json` when the config sheet saves.
 
-Explorer foundations include typed listings, sort/filter, mkdir/rename/delete,
-transfer progress/cancel, overwrite confirmation, and capped text/image
-preview. Spec:
+Explorer foundations include typed listings, sort/filter, hide-dotfiles,
+symlink targets (read-only on tap), mkdir/rename/delete, transfer
+progress/cancel with an Android done/fail notification when the browser is
+not open, overwrite confirmation, chmod plus numeric uid/gid when reported,
+and capped text/image preview. Spec:
 [2026-07-20-sftp-explorer-foundations.md](https://github.com/involvex/pocketshell/blob/main/docs/superpowers/plans/2026-07-20-sftp-explorer-foundations.md).
 Split terminal|files “workstation” layout remains out of scope.
 

@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   insert (Ping defaults use `${1:host}`).
 - Share / export full terminal scrollback from the session bar and selection
   toolbar.
+- SFTP symlink rows show a link marker and `readlink` target (tap does not
+  follow).
+- SFTP hide-dotfiles toggle (default shows all entries).
+- SFTP permissions sheet numeric UID/GID when the server reports ownership.
+- Android notification when an SFTP transfer finishes or fails while the
+  browser is not in the foreground.
 
 
 ## [1.4.3] - 2026-12-03

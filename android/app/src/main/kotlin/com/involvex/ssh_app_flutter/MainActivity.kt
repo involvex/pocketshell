@@ -81,6 +81,16 @@ class MainActivity : FlutterActivity() {
                     )
                     result.success(null)
                 }
+                "notifyTransferFinished" -> {
+                    val title = call.argument<String>("title") ?: "Transfer finished"
+                    val body = call.argument<String>("body") ?: ""
+                    ConnectionForegroundService.notifyTransferFinished(
+                        this,
+                        title,
+                        body,
+                    )
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }

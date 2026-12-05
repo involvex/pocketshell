@@ -79,4 +79,24 @@ class ConnectionForegroundService {
       // Native layer unavailable in tests or unsupported builds.
     }
   }
+
+  /// Posts a low-priority notification when an SFTP transfer finishes or fails
+  /// while the SFTP browser is not in the foreground.
+  static Future<void> notifyTransferFinished({
+    required String title,
+    required String body,
+  }) async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<void>(
+        'notifyTransferFinished',
+        <String, dynamic>{
+          'title': title,
+          'body': body,
+        },
+      );
+    } on PlatformException {
+      // Native layer unavailable in tests or unsupported builds.
+    }
+  }
 }
