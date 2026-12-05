@@ -57,7 +57,7 @@ jobs:
         run: flutter test --coverage
 
       - name: Upload coverage
-        uses: actions/upload-artifact@v7.0.2 # v4.6.0
+        uses: actions/upload-artifact@v7 # v4.6.0
         with:
           name: coverage
           path: coverage/lcov.info
@@ -99,7 +99,7 @@ jobs:
         run: flutter build apk --release
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v7.0.2 # v4.6.0
+        uses: actions/upload-artifact@v7 # v4.6.0
         with:
           name: app-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
