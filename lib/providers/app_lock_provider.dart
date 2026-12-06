@@ -98,11 +98,7 @@ class AppLockProvider extends ChangeNotifier {
     try {
       final ok = await _localAuth.authenticate(
         localizedReason: 'Unlock PocketShell',
-        options: const AuthenticationOptions(
-          biometricOnly: false,
-          stickyAuth: true,
-          useErrorDialogs: true,
-        ),
+        persistAcrossBackgrounding: true,
       );
       if (ok) {
         _locked = false;
