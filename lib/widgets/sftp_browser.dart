@@ -115,6 +115,28 @@ class _SftpBrowserState extends State<SftpBrowser> {
     }
   }
 
+  Future<Directory?> _pickLocalDirectory() async {
+    final Uri? uri = await FilePicker.pickDirectory();
+    if (uri == null) {
+      return null;
+    }
+    if (uri.scheme == 'file') {
+      return Directory(uri.toFilePath());
+    }
+    if (!mounted) {
+      return null;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'This folder location cannot be used for recursive transfers yet. '
+          'Use file upload, or pick a folder from local disk on desktop.',
+        ),
+      ),
+    );
+    return null;
+  }
+
   Future<void> _createDirectory(String name) async {
     final SftpController? controller = _controller;
     if (controller == null) {
@@ -157,13 +179,12 @@ class _SftpBrowserState extends State<SftpBrowser> {
       return;
     }
 
-    final String? pickedDirectory = await FilePicker.getDirectoryPath();
+    final Directory? pickedDirectory = await _pickLocalDirectory();
     if (pickedDirectory == null) {
       return;
     }
 
-    final int completed =
-        await controller.uploadDirectory(Directory(pickedDirectory));
+    final int completed = await controller.uploadDirectory(pickedDirectory);
     _showOperationSnackBar(
       controller: controller,
       success: completed > 0 && controller.error == null,
@@ -178,12 +199,11 @@ class _SftpBrowserState extends State<SftpBrowser> {
     if (controller == null || controller.selectedNames.isEmpty) {
       return;
     }
-    final String? pickedDirectory = await FilePicker.getDirectoryPath();
+    final Directory? pickedDirectory = await _pickLocalDirectory();
     if (pickedDirectory == null) {
       return;
     }
-    final int completed =
-        await controller.downloadSelected(Directory(pickedDirectory));
+    final int completed = await controller.downloadSelected(pickedDirectory);
     _showOperationSnackBar(
       controller: controller,
       success: completed > 0 && controller.error == null,
@@ -256,12 +276,10 @@ class _SftpBrowserState extends State<SftpBrowser> {
       return;
     }
 
-    final String? pickedDirectory = await FilePicker.getDirectoryPath();
-    if (pickedDirectory == null) {
+    final Directory? localDirectory = await _pickLocalDirectory();
+    if (localDirectory == null) {
       return;
     }
-
-    final Directory localDirectory = Directory(pickedDirectory);
     final String localPath = controller.localDownloadPath(
       localDirectory,
       entry.name,
