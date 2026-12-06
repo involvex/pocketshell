@@ -99,6 +99,10 @@ generation uses `opencode.ai` / `api.kilo.ai` only when you provide an API key
 - `lib/screens/` — Home, Agents, Settings, Splash
 - `lib/widgets/` — Terminal, SFTP, agent chat, profiles/keys
 
+## Roadmap
+
+See [ROADMAP.md](ROADMAP.md) for shipped work, open priorities, and store status.
+
 ## F-Droid
 
 Build from a git tag with the Flutter SDK in `.github/flutter-version`:
