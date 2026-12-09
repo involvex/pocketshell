@@ -25,11 +25,11 @@ class SftpTransferBanner extends StatelessWidget {
     final bool hasKnownTotal = totalBytes != null;
     final int currentBytes = transferredBytes ?? 0;
     final int? total = totalBytes;
-    final double? progress = !hasKnownTotal
-        ? null
-        : total == 0
-            ? 1
-            : currentBytes.clamp(0, total!).toDouble() / total;
+    final int? percent = transferPercent(
+      transferredBytes: currentBytes,
+      totalBytes: total,
+    );
+    final double? progress = percent == null ? null : percent / 100.0;
 
     return Material(
       color: theme.colorScheme.secondaryContainer,
@@ -47,6 +47,14 @@ class SftpTransferBanner extends StatelessWidget {
                     style: theme.textTheme.titleSmall,
                   ),
                 ),
+                if (percent != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Text(
+                      '$percent%',
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
                 if (queuedCount > 0 && onClearQueue != null)
                   TextButton(
                     onPressed: onClearQueue,
@@ -64,6 +72,7 @@ class SftpTransferBanner extends StatelessWidget {
             Text(
               hasKnownTotal
                   ? '${_formatBytes(currentBytes)} of ${_formatBytes(total!)}'
+                      ' ($percent%)'
                   : 'Transferring ${_formatBytes(currentBytes)}',
               style: theme.textTheme.bodySmall,
             ),
@@ -72,6 +81,21 @@ class SftpTransferBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Percent complete for a transfer, or null when total is unknown.
+int? transferPercent({
+  required int transferredBytes,
+  required int? totalBytes,
+}) {
+  if (totalBytes == null) {
+    return null;
+  }
+  if (totalBytes <= 0) {
+    return 100;
+  }
+  final ratio = transferredBytes.clamp(0, totalBytes) / totalBytes;
+  return (ratio * 100).floor().clamp(0, 100);
 }
 
 String _formatBytes(int bytes) {

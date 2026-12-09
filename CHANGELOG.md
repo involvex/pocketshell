@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
 
+- OpenSSH user certificate auth: attach `*-cert.pub` in Key Manager, show
+  expiry / principals / key id, and present the cert during SSH public-key
+  login (expired or mismatched certs fail closed).
+- Live SFTP transfer percent in the queue banner when total size is known.
 
 ## [1.5.1] - 2026-12-06
 

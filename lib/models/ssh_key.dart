@@ -66,6 +66,12 @@ class SSHKey {
   final String publicKey;
   final String privateKey;
   final String? passphrase;
+
+  /// Optional OpenSSH user certificate public line (`*-cert.pub`).
+  ///
+  /// Stored with non-secret key metadata. Auth presents this blob with the
+  /// private key when set.
+  final String? certificatePublicKey;
   final DateTime createdAt;
 
   SSHKey({
@@ -76,13 +82,45 @@ class SSHKey {
     String? id,
     DateTime? createdAt,
     this.passphrase,
+    this.certificatePublicKey,
   })  : id = id ?? const Uuid().v4(),
         createdAt = createdAt ?? DateTime.now();
 
   SSHKey.name(this.name, this.keyType, this.publicKey, this.privateKey,
-      {this.passphrase, DateTime? createdAt, String? id})
+      {this.passphrase, this.certificatePublicKey, DateTime? createdAt, String? id})
       : id = id ?? const Uuid().v4(),
         createdAt = createdAt ?? DateTime.now();
+
+  bool get hasCertificate {
+    final cert = certificatePublicKey?.trim();
+    return cert != null && cert.isNotEmpty;
+  }
+
+  SSHKey copyWith({
+    String? id,
+    String? name,
+    SSHKeyType? keyType,
+    String? publicKey,
+    String? privateKey,
+    String? passphrase,
+    String? certificatePublicKey,
+    DateTime? createdAt,
+    bool clearCertificate = false,
+    bool clearPassphrase = false,
+  }) {
+    return SSHKey(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      keyType: keyType ?? this.keyType,
+      publicKey: publicKey ?? this.publicKey,
+      privateKey: privateKey ?? this.privateKey,
+      passphrase: clearPassphrase ? null : (passphrase ?? this.passphrase),
+      certificatePublicKey: clearCertificate
+          ? null
+          : (certificatePublicKey ?? this.certificatePublicKey),
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
 
   /// Serializes key material. Passphrases and private keys are stored via SecureStorageService.
   Map<String, dynamic> toJson({
@@ -94,6 +132,9 @@ class SSHKey {
       'name': name,
       'keyType': keyType.index,
       'publicKey': publicKey,
+      if (certificatePublicKey != null &&
+          certificatePublicKey!.trim().isNotEmpty)
+        'certificatePublicKey': certificatePublicKey,
       if (includePrivateKey) 'privateKey': privateKey,
       if (includePassphrase) 'passphrase': passphrase,
       'createdAt': createdAt.toIso8601String(),
@@ -109,6 +150,7 @@ class SSHKey {
       publicKey: json['publicKey'] as String,
       privateKey: privateKeyOverride ?? (json['privateKey'] as String? ?? ''),
       passphrase: json['passphrase'] as String?,
+      certificatePublicKey: json['certificatePublicKey'] as String?,
       createdAt: DateTime.parse(json['createdAt'] as String),
     );
   }

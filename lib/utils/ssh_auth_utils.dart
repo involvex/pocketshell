@@ -4,6 +4,8 @@ import 'package:ssh_app/models/ssh_key.dart';
 import 'package:ssh_app/models/ssh_profile.dart';
 import 'package:ssh_app/services/config_service.dart';
 import 'package:ssh_app/services/secure_storage_service.dart';
+import 'package:ssh_app/utils/certificate_ssh_key_pair.dart';
+import 'package:ssh_app/utils/ssh_certificate.dart';
 
 /// Resolves dartssh2 identities and password handlers for a profile.
 class SshAuthMaterial {
@@ -68,6 +70,7 @@ Future<List<SSHKeyPair>?> _resolveIdentities(SSHProfile profile) async {
 
   String? pem;
   String? passphrase;
+  String? certificateLine;
 
   if (looksLikePemPrivateKey(ref)) {
     pem = ref;
@@ -87,6 +90,7 @@ Future<List<SSHKeyPair>?> _resolveIdentities(SSHProfile profile) async {
     pem = await SecureStorageService.readPrivateKey(key.id) ?? key.privateKey;
     passphrase =
         await SecureStorageService.readKeyPassphrase(key.id) ?? key.passphrase;
+    certificateLine = key.certificatePublicKey;
   }
 
   if (pem.isEmpty) {
@@ -101,12 +105,26 @@ Future<List<SSHKeyPair>?> _resolveIdentities(SSHProfile profile) async {
     }
   }
 
+  late final List<SSHKeyPair> pairs;
   try {
-    return SSHKeyPair.fromPem(pem, passphrase);
+    pairs = SSHKeyPair.fromPem(pem, passphrase);
   } catch (_) {
     if (passphrase != null && passphrase.isNotEmpty) {
       rethrow;
     }
-    return SSHKeyPair.fromPem(pem);
+    pairs = SSHKeyPair.fromPem(pem);
   }
+
+  final certLine = certificateLine?.trim();
+  if (certLine == null || certLine.isEmpty) {
+    return pairs;
+  }
+
+  final parsed = tryParseOpenSshCertificateLine(certLine);
+  if (!parsed.isOk) {
+    throw StateError(
+      'Invalid SSH certificate on key: ${parsed.error ?? 'parse failed'}',
+    );
+  }
+  return applyCertificateToIdentities(pairs, parsed.certificate);
 }
