@@ -10,7 +10,7 @@ files over SFTP, and chat with OpenCode agents on the same machine.
 
 ### SSH Client
 
-- Connect with password or private-key auth (`dartssh2` + `xterm`).
+- Connect with password, private-key, or OpenSSH certificate auth (`dartssh2` + `xterm`).
 - Multi-session tabs, reconnect, host-key trust, and configurable idle timeout.
 - Shortcut bar (Ctrl/Alt/arrows), snippets, scrollback search, and selection copy.
 - Background keepalive on Android via a foreground service.
@@ -18,7 +18,7 @@ files over SFTP, and chat with OpenCode agents on the same machine.
 ### SFTP
 
 - Browse remote files from an active session (sort, filter, mkdir/rename/delete).
-- Upload/download with progress and cancel; Windows drive switching.
+- Upload/download with progress percent and cancel; Windows drive switching.
 - Used by the Agents tab to pick an OpenCode project directory.
 
 ### Agents (OpenCode)

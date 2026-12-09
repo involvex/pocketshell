@@ -43,7 +43,7 @@ Proposal:
 - Zero out / drop decrypted key bytes after auth; never include private material in logs or `toJson()` (audit `SSHKey.toJson`, `SSHProfile.toJson`).
 - Add "Require passphrase to use key" setting.
 
-### 1.5 Keyboard-interactive / 2FA and SSH-certificate auth (P0, M) — **SHIPPED** (keyboard-interactive; certificates still open)
+### 1.5 Keyboard-interactive / 2FA and SSH-certificate auth (P0, M) — **SHIPPED**
 Problem: password + static private key only. Many Windows hosts (primary target) and corporate servers require keyboard-interactive (2FA/TOTP) or certificates.
 Proposal:
 - Handle `dartssh2` keyboard-interactive prompts with a secure dialog (no echo, per-prompt labels).
@@ -98,8 +98,8 @@ Record session I/O to a local file (asciicast-compatible), replay in-app, share 
 
 ## 4. SFTP / file workflows (P1)
 
-### 4.1 Background transfer queue with resume (P1, M) — **SHIPPED** (sequential queue + download resume + done/fail notification)
-Today transfers are modal and cancellable only. Add a persistent queue (per session): pause/resume, retry on reconnect, chunked resume via offset, system notification with progress. `SftpCancelToken` + `_transferBytes` plumbing already exists — extend it. Live progress percentage still open.
+### 4.1 Background transfer queue with resume (P1, M) — **SHIPPED** (sequential queue + download resume + done/fail notification + live %)
+Today transfers are modal and cancellable only. Add a persistent queue (per session): pause/resume, retry on reconnect, chunked resume via offset, system notification with progress. `SftpCancelToken` + `_transferBytes` plumbing already exists — extend it.
 
 ### 4.2 Permission + ownership editor (P1, S) — **SHIPPED** (chmod UI + numeric uid/gid)
 Numeric/symbolic chmod UI, recursive option, numeric chown when the server reports uid/gid. Name-based chown still open.

@@ -2,18 +2,19 @@
 
 ## SSH client
 
-Connect to remote hosts with password, private-key, or keyboard-interactive
-(2FA/TOTP) auth. Profiles can use a jump host (ProxyJump), named local port
-forwards (including an RDP preset), and Wake-on-LAN via a saved MAC. Dropped
-links auto-reconnect in the foreground with backoff; a clean remote `exit`
-stays down. The built-in xterm terminal supports colors, scrollback (search +
-share/export), and a shortcut bar for Ctrl, Alt, arrows, and custom snippets
-(Unix plus PowerShell, with `${1:label}` placeholders). Long-press a session
-chip for health details (uptime, reconnects, last error, active forwards).
-Profiles can be searched, pinned as favorites, duplicated, or imported from
-the host’s `~/.ssh/config` over an active SFTP session (including ProxyJump,
-LocalForward, and IdentityFile PEM pull when resolvable). PuTTY `.ppk` keys
-can be imported in Key Manager.
+Connect to remote hosts with password, private-key, OpenSSH user certificates
+(`*-cert.pub`), or keyboard-interactive (2FA/TOTP) auth. Profiles can use a
+jump host (ProxyJump), named local port forwards (including an RDP preset),
+and Wake-on-LAN via a saved MAC. Dropped links auto-reconnect in the
+foreground with backoff; a clean remote `exit` stays down. The built-in xterm
+terminal supports colors, scrollback (search + share/export), and a shortcut
+bar for Ctrl, Alt, arrows, and custom snippets (Unix plus PowerShell, with
+`${1:label}` placeholders). Long-press a session chip for health details
+(uptime, reconnects, last error, active forwards). Profiles can be searched,
+pinned as favorites, duplicated, or imported from the host’s `~/.ssh/config`
+over an active SFTP session (including ProxyJump, LocalForward, and
+IdentityFile PEM pull when resolvable). PuTTY `.ppk` keys and OpenSSH
+certificates can be managed in Key Manager.
 Opt-in app lock covers the UI with biometrics / device PIN while sessions stay
 connected.
 
@@ -27,9 +28,9 @@ SFTP to pick an OpenCode project directory on the same host and to write
 
 Explorer foundations include typed listings, sort/filter, hide-dotfiles,
 symlink targets (read-only on tap), mkdir/rename/delete, transfer
-progress/cancel with an Android done/fail notification when the browser is
-not open, overwrite confirmation, chmod plus numeric uid/gid when reported,
-and capped text/image preview. Spec:
+progress/cancel with live percent when size is known and an Android done/fail
+notification when the browser is not open, overwrite confirmation, chmod plus
+numeric uid/gid when reported, and capped text/image preview. Spec:
 [2026-07-20-sftp-explorer-foundations.md](https://github.com/involvex/pocketshell/blob/main/docs/superpowers/plans/2026-07-20-sftp-explorer-foundations.md).
 Split terminal|files “workstation” layout remains out of scope.
 

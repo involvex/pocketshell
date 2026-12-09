@@ -832,7 +832,9 @@ class SftpController extends ChangeNotifier {
     }
     _transferLabel = label;
     _transferBytes = job.bytes;
-    _transferTotal = job.total ?? job.knownSize;
+    // Tree jobs have no meaningful aggregate byte total for percent UI.
+    _transferTotal =
+        job.isDirectoryTree ? null : (job.total ?? job.knownSize);
   }
 
   Future<bool> _runMutation(
@@ -884,12 +886,20 @@ class SftpController extends ChangeNotifier {
   }
 
   void _updateTransferProgress(int bytesTransferred, int? totalBytes) {
-    _transferBytes = bytesTransferred;
-    _transferTotal = totalBytes;
     final SftpTransferJob? job = _activeJob;
-    if (job != null) {
+    // Directory trees report per-file totals; suppress overall % so the banner
+    // stays indeterminate instead of resetting 0→100 for every child file.
+    if (job != null && job.isDirectoryTree) {
+      _transferBytes = bytesTransferred;
+      _transferTotal = null;
       job.bytes = bytesTransferred;
-      job.total = totalBytes ?? job.total;
+    } else {
+      _transferBytes = bytesTransferred;
+      _transferTotal = totalBytes;
+      if (job != null) {
+        job.bytes = bytesTransferred;
+        job.total = totalBytes ?? job.total;
+      }
     }
 
     // Throttle notifyListeners to max 100ms to avoid jank
