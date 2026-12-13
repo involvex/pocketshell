@@ -233,11 +233,16 @@ class _KeyManagerState extends State<KeyManager> {
                   const SizedBox(height: 16),
                   DropdownButtonFormField<SSHKeyType>(
                     initialValue: selectedType,
+                    isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Key Type'),
                     items: SSHKeyType.values.map((type) {
                       return DropdownMenuItem(
                         value: type,
-                        child: Text(type.displayName),
+                        child: Text(
+                          type.displayName,
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
                       );
                     }).toList(),
                     onChanged: (value) {
