@@ -431,18 +431,27 @@ class _ProfileManagerState extends State<ProfileManager> {
                                       .any((p) => p.id == jumpProfileId)
                               ? jumpProfileId
                               : null,
+                          isExpanded: true,
                           decoration: const InputDecoration(
                             labelText: 'Via jump host',
                           ),
                           items: <DropdownMenuItem<String?>>[
                             const DropdownMenuItem<String?>(
                               value: null,
-                              child: Text('None (direct)'),
+                              child: Text(
+                                'None (direct)',
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                              ),
                             ),
                             ...jumpCandidates.map(
                               (p) => DropdownMenuItem<String?>(
                                 value: p.id,
-                                child: Text('${p.name} (${p.host})'),
+                                child: Text(
+                                  '${p.name} (${p.host})',
+                                  overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
+                                ),
                               ),
                             ),
                           ],
@@ -503,19 +512,26 @@ class _ProfileManagerState extends State<ProfileManager> {
                                   keys.any((k) => k.id == selectedKeyId)
                               ? selectedKeyId
                               : null,
+                          isExpanded: true,
                           decoration: const InputDecoration(
                             labelText: 'SSH Key (optional)',
                           ),
                           items: <DropdownMenuItem<String?>>[
                             const DropdownMenuItem<String?>(
                               value: null,
-                              child: Text('None (password only)'),
+                              child: Text(
+                                'None (password only)',
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                              ),
                             ),
                             ...keys.map(
                               (k) => DropdownMenuItem<String?>(
                                 value: k.id,
                                 child: Text(
                                   '${k.name} (${k.keyType.displayName})',
+                                  overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
                                 ),
                               ),
                             ),
@@ -531,13 +547,18 @@ class _ProfileManagerState extends State<ProfileManager> {
                                   .contains(sessionManager)
                               ? sessionManager
                               : SessionManager.none,
+                          isExpanded: true,
                           decoration: const InputDecoration(
                             labelText: 'Session Manager',
                           ),
                           items: SessionManagerX.selectableValues.map((manager) {
                             return DropdownMenuItem(
                               value: manager,
-                              child: Text(manager.displayName),
+                              child: Text(
+                                manager.displayName,
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                              ),
                             );
                           }).toList(),
                           onChanged: (value) {

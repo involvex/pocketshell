@@ -177,19 +177,26 @@ class _ConnectionModalState extends State<ConnectionModal> {
                           _keys.any((k) => k.id == _selectedKeyId)
                       ? _selectedKeyId
                       : null,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'SSH Key (optional)',
                   ),
                   items: <DropdownMenuItem<String?>>[
                     const DropdownMenuItem<String?>(
                       value: null,
-                      child: Text('None (password only)'),
+                      child: Text(
+                        'None (password only)',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
                     ),
                     ..._keys.map(
                       (k) => DropdownMenuItem<String?>(
                         value: k.id,
                         child: Text(
                           '${k.name} (${k.keyType.displayName})',
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
                         ),
                       ),
                     ),
@@ -205,13 +212,18 @@ class _ConnectionModalState extends State<ConnectionModal> {
                           .contains(_sessionManager)
                       ? _sessionManager
                       : SessionManager.none,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Session Manager',
                   ),
                   items: SessionManagerX.selectableValues.map((manager) {
                     return DropdownMenuItem(
                       value: manager,
-                      child: Text(manager.displayName),
+                      child: Text(
+                        manager.displayName,
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
                     );
                   }).toList(),
                   onChanged: (value) {

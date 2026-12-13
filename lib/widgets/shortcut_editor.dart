@@ -135,12 +135,17 @@ class _ShortcutEditorState extends State<ShortcutEditor> {
                   children: <Widget>[
                     DropdownButtonFormField<ShortcutAction>(
                       initialValue: selected,
+                      isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Action'),
                       items: actions
                           .map(
                             (ShortcutAction a) => DropdownMenuItem(
                               value: a,
-                              child: Text(KeyboardShortcut.displayNameFor(a)),
+                              child: Text(
+                                KeyboardShortcut.displayNameFor(a),
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                              ),
                             ),
                           )
                           .toList(),
