@@ -21,7 +21,7 @@ dependencies:
   pointycastle: ^4.0.0
   crypto: ^3.0.8
   cryptography: ^2.9.0
-  uuid: ^4.3.3
+  uuid: ^4.7.0
   share_plus: ^13.3.1
   file_picker: ^13.4.1
   opencode_api: ^1.0.0
