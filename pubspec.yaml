@@ -13,7 +13,7 @@ dependencies:
   dartssh2: ^2.9.0
   xterm: ^4.0.0
   network_info_plus: ^8.2.2
-  path_provider: ^2.1.4
+  path_provider: ^2.1.7
   provider: ^6.1.1
   cupertino_icons: ^2.0.0
   shared_preferences: ^2.5.5
