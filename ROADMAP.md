@@ -4,10 +4,10 @@ Living plan for **ship over perfection**. Detail and rationale for many items li
 [`suggestions.md`](suggestions.md). Store / distribution status is in [`README.md`](README.md)
 and [`AGENTS.md`](AGENTS.md).
 
-**Current release:** v1.5.1 (2026-12-06).  
-**Distribution:** F-Droid RFP [#4880](https://gitlab.com/fdroid/rfp/-/work_items/4880), fdroiddata [!59275](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/59275) on tag **v1.4.3**; Izzy [#1019](https://codeberg.org/IzzyOnDroid/repodata/issues/1019).
+**Current release:** v1.6.0 (2026-12-26).  
+**Distribution:** F-Droid RFP [#4880](https://gitlab.com/fdroid/rfp/-/work_items/4880), fdroiddata [!59275](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/59275) still on listing tag **v1.4.3**; Izzy [#1019](https://codeberg.org/IzzyOnDroid/repodata/issues/1019). Do not retarget those listings until packagers reply.
 
-There are **no open GitHub issues** right now (only open Dependabot PRs [#77](https://github.com/involvex/pocketshell/pull/77)–[#80](https://github.com/involvex/pocketshell/pull/80)).
+There are **no open GitHub issues** right now (only open Dependabot PRs [#78](https://github.com/involvex/pocketshell/pull/78), [#85](https://github.com/involvex/pocketshell/pull/85), [#87](https://github.com/involvex/pocketshell/pull/87), [#90](https://github.com/involvex/pocketshell/pull/90)–[#95](https://github.com/involvex/pocketshell/pull/95)).
 
 ---
 
@@ -22,6 +22,7 @@ There are **no open GitHub issues** right now (only open Dependabot PRs [#77](ht
 - [x] Windows-host focus: drive letters, `opencode.json` SFTP write, PowerShell snippets, config import + IdentityFile pull
 - [x] v1.5 polish: session health sheet, snippet placeholders, scrollback share, agent queue banner
 - [x] v1.5.1 deps: `local_auth` 3.0.2, `file_picker` 13.4.1, release `upload-artifact` v7
+- [x] v1.6.0: OpenSSH certificate auth, live SFTP transfer percent, profile dialog overflow fix
 
 ---
 
