@@ -7,12 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-26
+
 ### Added
 
 - OpenSSH user certificate auth: attach `*-cert.pub` in Key Manager, show
   expiry / principals / key id, and present the cert during SSH public-key
   login (expired or mismatched certs fail closed).
 - Live SFTP transfer percent in the queue banner when total size is known.
+
+### Fixed
+
+- Profile dialog dropdowns no longer overflow on phone-width screens.
+
+### Changed
+
+- Android toolchain: Kotlin Gradle plugin and Gradle wrapper 9.9.4.
 
 ## [1.5.1] - 2026-12-06
 
