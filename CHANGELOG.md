@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+
+## [1.6.0] - 2026-12-26
+
+### Changed
+
+- OpenSSH certificate auth and live SFTP transfer percent
 ### Added
 
 - OpenSSH user certificate auth: attach `*-cert.pub` in Key Manager, show
