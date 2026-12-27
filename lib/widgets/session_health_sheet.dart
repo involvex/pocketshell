@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/session_entry.dart';
 
-/// Shows uptime, reconnects, last error, and active local forwards.
+/// Shows uptime, reconnects, last error, and active forwards.
 Future<void> showSessionHealthSheet(
   BuildContext context,
   SessionEntry session,
@@ -70,9 +70,7 @@ class SessionHealthSheet extends StatelessWidget {
             _HealthRow(
               icon: Icons.touch_app_outlined,
               label: 'Last activity',
-              value: lastActivity == null
-                  ? '—'
-                  : _formatRelative(lastActivity),
+              value: lastActivity == null ? '—' : _formatRelative(lastActivity),
             ),
             if (lastError != null && lastError.isNotEmpty)
               _HealthRow(
@@ -82,7 +80,7 @@ class SessionHealthSheet extends StatelessWidget {
               ),
             const SizedBox(height: 8),
             Text(
-              'Active local forwards',
+              'Active forwards',
               style: theme.textTheme.titleSmall,
             ),
             const SizedBox(height: 4),
@@ -101,10 +99,7 @@ class SessionHealthSheet extends StatelessWidget {
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.swap_horiz, size: 20),
                   title: Text(rule.label.isEmpty ? 'Forward' : rule.label),
-                  subtitle: Text(
-                    'localhost:${rule.localPort} → '
-                    '${rule.remoteHost}:${rule.remotePort}',
-                  ),
+                  subtitle: Text(rule.summary),
                 );
               }),
           ],

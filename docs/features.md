@@ -5,6 +5,7 @@
 Connect to remote hosts with password, private-key, OpenSSH user certificates
 (`*-cert.pub`), or keyboard-interactive (2FA/TOTP) auth. Profiles can use a
 jump host (ProxyJump), named local port forwards (including an RDP preset),
+reverse forwards (`RemoteForward`), a local SOCKS proxy (`DynamicForward`),
 and Wake-on-LAN via a saved MAC. Dropped links auto-reconnect in the
 foreground with backoff; a clean remote `exit` stays down. The built-in xterm
 terminal supports colors, scrollback (search + share/export), and a shortcut
@@ -12,9 +13,9 @@ bar for Ctrl, Alt, arrows, and custom snippets (Unix plus PowerShell, with
 `${1:label}` placeholders). Long-press a session chip for health details
 (uptime, reconnects, last error, active forwards). Profiles can be searched,
 pinned as favorites, duplicated, or imported from the host’s `~/.ssh/config`
-over an active SFTP session (including ProxyJump, LocalForward, and
-IdentityFile PEM pull when resolvable). PuTTY `.ppk` keys and OpenSSH
-certificates can be managed in Key Manager.
+over an active SFTP session (including ProxyJump, LocalForward,
+RemoteForward, DynamicForward, and IdentityFile PEM pull when resolvable).
+PuTTY `.ppk` keys and OpenSSH certificates can be managed in Key Manager.
 Opt-in app lock covers the UI with biometrics / device PIN while sessions stay
 connected.
 

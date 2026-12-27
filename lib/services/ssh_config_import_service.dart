@@ -170,6 +170,12 @@ class SshConfigImportService {
       final forwards = host.localForwards.isEmpty
           ? null
           : List<PortForwardRule>.from(host.localForwards);
+      final remoteForwards = host.remoteForwards.isEmpty
+          ? null
+          : List<PortForwardRule>.from(host.remoteForwards);
+      final dynamicForwards = host.dynamicForwards.isEmpty
+          ? null
+          : List<PortForwardRule>.from(host.dynamicForwards);
 
       late final String profileId;
       if (matchIndex >= 0) {
@@ -177,6 +183,8 @@ class SshConfigImportService {
         profiles[matchIndex] = current.copyWith(
           name: host.alias.isNotEmpty ? host.alias : current.name,
           localForwards: forwards ?? current.localForwards,
+          remoteForwards: remoteForwards ?? current.remoteForwards,
+          dynamicForwards: dynamicForwards ?? current.dynamicForwards,
         );
         profileId = profiles[matchIndex].id;
         pendingJumps[profileId] = host.proxyJump;
@@ -188,6 +196,8 @@ class SshConfigImportService {
           port: host.port,
           username: user,
           localForwards: forwards,
+          remoteForwards: remoteForwards,
+          dynamicForwards: dynamicForwards,
         );
         profiles.add(createdProfile);
         profileId = createdProfile.id;
@@ -264,8 +274,7 @@ class SshConfigImportService {
     final keysByResolvedPath = <String, SSHKey>{};
 
     for (final entry in pendingIdentityFiles.entries) {
-      final profileIndex =
-          updatedProfiles.indexWhere((p) => p.id == entry.key);
+      final profileIndex = updatedProfiles.indexWhere((p) => p.id == entry.key);
       if (profileIndex < 0) {
         continue;
       }

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
+import 'package:ssh_app/services/session_forward_handle.dart';
 
 /// Dial callback used by [SshLocalForward] (defaults to [SSHClient.forwardLocal]).
 typedef SshForwardDial = Future<SSHForwardChannel> Function(
@@ -12,7 +13,7 @@ typedef SshForwardDial = Future<SSHForwardChannel> Function(
 
 /// Listens on loopback and tunnels each accepted socket through SSH
 /// `direct-tcpip` to a fixed remote host:port.
-class SshLocalForward {
+class SshLocalForward implements SessionForwardHandle {
   SshLocalForward._({
     required ServerSocket server,
     required StreamSubscription<Socket> acceptSub,
@@ -29,7 +30,11 @@ class SshLocalForward {
   /// Bound local TCP port on 127.0.0.1.
   final int localPort;
 
+  @override
+  int get listenPort => localPort;
+
   /// Whether [close] has already been called.
+  @override
   bool get isClosed => _closed;
 
   /// Binds loopback and forwards each connection to [remoteHost]:[remotePort].
@@ -79,7 +84,8 @@ class SshLocalForward {
   }
 
   /// Test helper: bind loopback only (no SSH dial). Accepted sockets are dropped.
-  static Future<SshLocalForward> bindLoopbackForTest({int localPort = 0}) async {
+  static Future<SshLocalForward> bindLoopbackForTest(
+      {int localPort = 0}) async {
     final server = await ServerSocket.bind(
       InternetAddress.loopbackIPv4,
       localPort,
@@ -148,6 +154,7 @@ class SshLocalForward {
   }
 
   /// Stops accepting connections and closes active sockets/channels.
+  @override
   Future<void> close() async {
     if (_closed) {
       return;

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Reverse (`RemoteForward`) and dynamic (`DynamicForward`) SSH forwards:
+  profile rules, session start/stop, and `~/.ssh/config` import. SOCKS and
+  reverse binds stay on loopback; a refused reverse bind is logged and does
+  not drop the SSH session.
+
 ## [1.6.0] - 2026-12-26
 
 ### Added

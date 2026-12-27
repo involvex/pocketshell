@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:ssh_app/models/port_forward_rule.dart';
 import 'package:ssh_app/providers/ssh_provider.dart';
 
-/// Lists active and profile-defined local forwards for the active session.
+/// Lists active and profile-defined forwards for the active session.
 class PortForwardsSheet extends StatelessWidget {
   const PortForwardsSheet({super.key});
 
@@ -20,9 +20,9 @@ class PortForwardsSheet extends StatelessWidget {
           );
         }
 
-        final rules = session.profile.localForwards;
-        final activeByRuleId = <String, int>{
-          for (final a in session.activeForwards) a.rule.id: a.forward.localPort,
+        final rules = session.profile.allForwards;
+        final activeIds = <String>{
+          for (final a in session.activeForwards) a.rule.id,
         };
 
         return SafeArea(
@@ -33,7 +33,7 @@ class PortForwardsSheet extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 const Text(
-                  'Local port forwards',
+                  'Port forwards',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
@@ -41,17 +41,16 @@ class PortForwardsSheet extends StatelessWidget {
                   const Text('No forwards configured on this profile.')
                 else
                   ...rules.map((rule) {
-                    final listening = activeByRuleId.containsKey(rule.id);
+                    final listening = activeIds.contains(rule.id);
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(
                         rule.label.isNotEmpty
                             ? rule.label
-                            : 'Port ${rule.localPort}',
+                            : _kindTitle(rule.kind),
                       ),
                       subtitle: Text(
-                        '127.0.0.1:${rule.localPort} → '
-                        '${rule.remoteHost}:${rule.remotePort}'
+                        '${rule.summary}'
                         '${listening ? ' • listening' : ''}',
                       ),
                       trailing: listening
@@ -98,11 +97,40 @@ class PortForwardsSheet extends StatelessWidget {
                   icon: const Icon(Icons.desktop_windows),
                   label: const Text('Start RDP forward (3389)'),
                 ),
+                TextButton.icon(
+                  onPressed: () async {
+                    try {
+                      await ssh.startPortForward(
+                        session.id,
+                        PortForwardRule.socksPreset,
+                      );
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('$e')),
+                        );
+                      }
+                    }
+                  },
+                  icon: const Icon(Icons.lan),
+                  label: const Text('Start SOCKS proxy (1080)'),
+                ),
               ],
             ),
           ),
         );
       },
     );
+  }
+
+  static String _kindTitle(PortForwardKind kind) {
+    switch (kind) {
+      case PortForwardKind.local:
+        return 'Local forward';
+      case PortForwardKind.remote:
+        return 'Reverse forward';
+      case PortForwardKind.dynamic:
+        return 'SOCKS proxy';
+    }
   }
 }

@@ -91,6 +91,31 @@ Host winlab
       expect(merged.result.unresolvedProxyJumps, isEmpty);
     });
 
+    test('imports RemoteForward and DynamicForward onto the profile', () {
+      const importer = SshConfigImportService();
+      const raw = '''
+Host winlab
+  HostName 10.0.0.50
+  User lukas
+  RemoteForward 9000 127.0.0.1:3000
+  DynamicForward 1080
+''';
+
+      final merged = importer.mergeIntoProfiles(
+        existing: const <SSHProfile>[],
+        sourcePath: 'C:/Users/lukas/.ssh/config',
+        contents: raw,
+        fallbackUsername: 'lukas',
+      );
+
+      final win = merged.profiles.single;
+      expect(win.remoteForwards, hasLength(1));
+      expect(win.remoteForwards.single.remotePort, 9000);
+      expect(win.remoteForwards.single.localPort, 3000);
+      expect(win.dynamicForwards, hasLength(1));
+      expect(win.dynamicForwards.single.localPort, 1080);
+    });
+
     test('queues IdentityFile paths without attaching keys yet', () {
       const importer = SshConfigImportService();
       const raw = '''

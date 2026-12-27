@@ -164,5 +164,38 @@ void main() {
       expect(restored.localForwards, hasLength(1));
       expect(restored.localForwards.single.localPort, 3389);
     });
+
+    test('fromJson defaults missing reverse and dynamic forwards', () {
+      final restored = SSHProfile.fromJson(<String, dynamic>{
+        'id': 'p1',
+        'name': 'win',
+        'host': '10.0.0.5',
+        'username': 'lukas',
+      });
+      expect(restored.remoteForwards, isEmpty);
+      expect(restored.dynamicForwards, isEmpty);
+    });
+
+    test('round-trips remoteForwards and dynamicForwards', () {
+      final profile = SSHProfile(
+        name: 'win',
+        host: '10.0.0.5',
+        username: 'lukas',
+        remoteForwards: [
+          PortForwardRule(
+            localPort: 80,
+            remoteHost: '127.0.0.1',
+            remotePort: 8080,
+            kind: PortForwardKind.remote,
+          ),
+        ],
+        dynamicForwards: [PortForwardRule.socksPreset],
+      );
+      final restored = SSHProfile.fromJson(profile.toJson());
+      expect(restored.remoteForwards, hasLength(1));
+      expect(restored.remoteForwards.single.remotePort, 8080);
+      expect(restored.dynamicForwards, hasLength(1));
+      expect(restored.dynamicForwards.single.localPort, 1080);
+    });
   });
 }

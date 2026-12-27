@@ -13,7 +13,10 @@ import '../services/config_repository.dart';
 import '../services/network_discovery_service.dart';
 import '../services/app_lifecycle_service.dart';
 import '../services/secure_storage_service.dart';
+import '../services/session_forward_handle.dart';
+import '../services/ssh_dynamic_forward.dart';
 import '../services/ssh_local_forward.dart';
+import '../services/ssh_remote_forward.dart';
 import '../services/widget_profile_service.dart';
 import '../services/host_key_verification_service.dart';
 import '../models/session_entry.dart';
@@ -148,8 +151,7 @@ class SSHProvider extends ChangeNotifier {
 
   /// UI hook for SSH keyboard-interactive prompts (2FA/TOTP). Return null to
   /// cancel / skip the method. When null, keyboard-interactive is not offered.
-  Future<List<String>?> Function(SSHUserInfoRequest request)?
-      onUserInfoRequest;
+  Future<List<String>?> Function(SSHUserInfoRequest request)? onUserInfoRequest;
 
   Future<void> loadConfig() async {
     var profileData = await _config.getProfiles();
@@ -655,23 +657,21 @@ class SSHProvider extends ChangeNotifier {
     if (client == null) {
       return;
     }
-    for (final rule in entry.profile.localForwards) {
-      if (!rule.enabled || rule.localPort <= 0 || rule.remotePort <= 0) {
+    for (final rule in entry.profile.allForwards) {
+      if (!rule.enabled || !rule.isStartable) {
         continue;
       }
       try {
         await startPortForward(entry.id, rule);
       } catch (e) {
-        addLog(
-          'Local forward ${rule.localPort}→'
-          '${rule.remoteHost}:${rule.remotePort} failed: $e',
-        );
+        addLog('${_forwardKindLabel(rule.kind)} ${rule.summary} failed: $e');
       }
     }
   }
 
-  /// Starts a named local forward on [sessionId]. Throws [SocketException]
-  /// when the local port is already bound.
+  /// Starts a named forward on [sessionId]. Throws [SocketException] when a
+  /// local port is already bound, or [StateError] when a reverse bind is
+  /// refused. A failed rule does not disconnect the SSH session.
   Future<ActivePortForward> startPortForward(
     String sessionId,
     PortForwardRule rule,
@@ -681,32 +681,55 @@ class SSHProvider extends ChangeNotifier {
     if (client == null || !entry.isConnected) {
       throw StateError('Session is not connected');
     }
-    // Stop an existing forward for the same rule id or local port.
-    await stopPortForward(sessionId, ruleId: rule.id, localPort: rule.localPort);
+    if (!rule.isStartable) {
+      throw StateError('Forward rule is incomplete');
+    }
+    // Stop an existing forward for the same rule id or bind port + kind.
+    await stopPortForward(
+      sessionId,
+      ruleId: rule.id,
+      bindPort: rule.bindPort,
+      kind: rule.kind,
+    );
 
     try {
-      final forward = await SshLocalForward.start(
-        client: client,
-        localPort: rule.localPort,
-        remoteHost: rule.remoteHost,
-        remotePort: rule.remotePort,
-      );
+      final SessionForwardHandle forward;
+      switch (rule.kind) {
+        case PortForwardKind.local:
+          forward = await SshLocalForward.start(
+            client: client,
+            localPort: rule.localPort,
+            remoteHost: rule.remoteHost,
+            remotePort: rule.remotePort,
+          );
+        case PortForwardKind.remote:
+          forward = await SshRemoteForward.start(
+            client: client,
+            bindPort: rule.remotePort,
+            destHost: rule.remoteHost,
+            destPort: rule.localPort,
+          );
+        case PortForwardKind.dynamic:
+          forward = await SshDynamicForward.start(
+            client: client,
+            localPort: rule.localPort,
+          );
+      }
       final active = ActivePortForward(rule: rule, forward: forward);
       entry.activeForwards.add(active);
       addLog(
-        'Local forward listening on 127.0.0.1:${forward.localPort} → '
-        '${rule.remoteHost}:${rule.remotePort}'
+        '${_forwardKindLabel(rule.kind)} listening: ${rule.summary}'
         '${rule.label.isNotEmpty ? ' (${rule.label})' : ''}',
       );
       notifyListeners();
       return active;
     } on SocketException catch (e) {
-      addLog('Local port ${rule.localPort} is already in use');
+      addLog('Port ${rule.bindPort} is already in use');
       throw SocketException(
-        'Local port ${rule.localPort} is already in use',
+        'Port ${rule.bindPort} is already in use',
         osError: e.osError,
         address: e.address,
-        port: rule.localPort,
+        port: rule.bindPort,
       );
     }
   }
@@ -715,24 +738,39 @@ class SSHProvider extends ChangeNotifier {
     String sessionId, {
     String? ruleId,
     int? localPort,
+    int? bindPort,
+    PortForwardKind? kind,
   }) async {
     final entry = sessions.firstWhere((s) => s.id == sessionId);
+    final matchPort = bindPort ?? localPort;
     final toClose = entry.activeForwards
         .where(
           (a) =>
               (ruleId != null && a.rule.id == ruleId) ||
-              (localPort != null && a.forward.localPort == localPort),
+              (matchPort != null &&
+                  a.listenPort == matchPort &&
+                  (kind == null || a.rule.kind == kind)),
         )
         .toList();
     for (final active in toClose) {
       await active.forward.close();
       entry.activeForwards.remove(active);
-      addLog(
-        'Stopped local forward 127.0.0.1:${active.forward.localPort}',
-      );
+      addLog('Stopped ${_forwardKindLabel(active.rule.kind)} '
+          '${active.rule.summary}');
     }
     if (toClose.isNotEmpty) {
       notifyListeners();
+    }
+  }
+
+  String _forwardKindLabel(PortForwardKind kind) {
+    switch (kind) {
+      case PortForwardKind.local:
+        return 'Local forward';
+      case PortForwardKind.remote:
+        return 'Reverse forward';
+      case PortForwardKind.dynamic:
+        return 'SOCKS forward';
     }
   }
 
@@ -835,8 +873,7 @@ class SSHProvider extends ChangeNotifier {
         return;
       }
       entry.reconnectAttempts++;
-      final delaySeconds =
-          1 << (entry.reconnectAttempts - 1); // 1, 2, 4, 8, 16
+      final delaySeconds = 1 << (entry.reconnectAttempts - 1); // 1, 2, 4, 8, 16
       addLog(
         'Reconnect ${entry.name}: attempt '
         '${entry.reconnectAttempts}/$kMaxForegroundReconnectAttempts '
