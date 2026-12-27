@@ -31,6 +31,54 @@ void main() {
       final copy = PortForwardRule.fromJson(rule.toJson());
       expect(copy.localPort, 5432);
       expect(copy.label, 'db');
+      expect(copy.kind, PortForwardKind.local);
+    });
+
+    test('fromJson defaults missing kind to local', () {
+      final copy = PortForwardRule.fromJson(<String, dynamic>{
+        'localPort': 3389,
+        'remoteHost': '127.0.0.1',
+        'remotePort': 3389,
+      });
+      expect(copy.kind, PortForwardKind.local);
+    });
+
+    test('tryParseRemoteForward maps bind and destination', () {
+      final rule = PortForwardRule.tryParseRemoteForward(
+        '8080 127.0.0.1:80',
+      );
+      expect(rule, isNotNull);
+      expect(rule!.kind, PortForwardKind.remote);
+      expect(rule.remotePort, 8080);
+      expect(rule.remoteHost, '127.0.0.1');
+      expect(rule.localPort, 80);
+      expect(rule.bindPort, 8080);
+    });
+
+    test('tryParseDynamicForward parses bind port', () {
+      final rule = PortForwardRule.tryParseDynamicForward('127.0.0.1:1080');
+      expect(rule, isNotNull);
+      expect(rule!.kind, PortForwardKind.dynamic);
+      expect(rule.localPort, 1080);
+      expect(rule.isStartable, isTrue);
+    });
+
+    test('json round-trip preserves reverse and dynamic kinds', () {
+      final remote = PortForwardRule(
+        localPort: 80,
+        remoteHost: '127.0.0.1',
+        remotePort: 8080,
+        kind: PortForwardKind.remote,
+      );
+      final dynamicRule = PortForwardRule.socksPreset;
+      expect(
+        PortForwardRule.fromJson(remote.toJson()).kind,
+        PortForwardKind.remote,
+      );
+      expect(
+        PortForwardRule.fromJson(dynamicRule.toJson()).kind,
+        PortForwardKind.dynamic,
+      );
     });
   });
 

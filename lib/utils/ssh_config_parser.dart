@@ -10,6 +10,8 @@ class SshConfigHostEntry {
     this.identityFile,
     this.proxyJump,
     this.localForwards = const <PortForwardRule>[],
+    this.remoteForwards = const <PortForwardRule>[],
+    this.dynamicForwards = const <PortForwardRule>[],
     this.skippedDirectives = const <String>[],
   });
 
@@ -34,6 +36,12 @@ class SshConfigHostEntry {
   /// Parsed `LocalForward` rules from this host block.
   final List<PortForwardRule> localForwards;
 
+  /// Parsed `RemoteForward` rules from this host block.
+  final List<PortForwardRule> remoteForwards;
+
+  /// Parsed `DynamicForward` rules from this host block.
+  final List<PortForwardRule> dynamicForwards;
+
   /// Directives that were present but not applied (ProxyCommand, etc.).
   final List<String> skippedDirectives;
 }
@@ -54,9 +62,10 @@ class SshConfigParseResult {
 /// Parses OpenSSH `~/.ssh/config` text into host entries.
 ///
 /// Supports `Host`, `HostName`, `User`, `Port`, `IdentityFile`,
-/// `ProxyJump` (single hop token), and `LocalForward`. `ProxyCommand` and
-/// other unsupported directives are collected in
-/// [SshConfigHostEntry.skippedDirectives] / [SshConfigParseResult.skippedDirectives].
+/// `ProxyJump` (single hop token), `LocalForward`, `RemoteForward`, and
+/// `DynamicForward`. `ProxyCommand` and other unsupported directives are
+/// collected in [SshConfigHostEntry.skippedDirectives] /
+/// [SshConfigParseResult.skippedDirectives].
 /// Wildcards (`*`, `?`) in Host patterns are skipped. No secrets are returned;
 /// IdentityFile values are paths only until SFTP pull.
 SshConfigParseResult parseSshConfig(String contents) {
@@ -87,6 +96,8 @@ SshConfigParseResult parseSshConfig(String contents) {
         identityFile: builder.identityFile,
         proxyJump: builder.proxyJump,
         localForwards: List<PortForwardRule>.from(builder.localForwards),
+        remoteForwards: List<PortForwardRule>.from(builder.remoteForwards),
+        dynamicForwards: List<PortForwardRule>.from(builder.dynamicForwards),
         skippedDirectives: List<String>.from(builder.skipped),
       ),
     );
@@ -164,6 +175,22 @@ SshConfigParseResult parseSshConfig(String contents) {
           builder.skipped.add('LocalForward');
         }
         break;
+      case 'remoteforward':
+        final rule = PortForwardRule.tryParseRemoteForward(value);
+        if (rule != null) {
+          builder.remoteForwards.add(rule);
+        } else {
+          builder.skipped.add('RemoteForward');
+        }
+        break;
+      case 'dynamicforward':
+        final rule = PortForwardRule.tryParseDynamicForward(value);
+        if (rule != null) {
+          builder.dynamicForwards.add(rule);
+        } else {
+          builder.skipped.add('DynamicForward');
+        }
+        break;
       default:
         if (_isKnownSkipDirective(key) || key.isNotEmpty) {
           builder.skipped.add(_canonicalDirective(key));
@@ -186,8 +213,6 @@ bool _isKnownSkipDirective(String key) {
     'proxycommand',
     'match',
     'include',
-    'remoteforward',
-    'dynamicforward',
     'canonicaldomains',
     'canonicalizehostname',
   };
@@ -232,5 +257,7 @@ class _HostBuilder {
   String? identityFile;
   String? proxyJump;
   final List<PortForwardRule> localForwards = <PortForwardRule>[];
+  final List<PortForwardRule> remoteForwards = <PortForwardRule>[];
+  final List<PortForwardRule> dynamicForwards = <PortForwardRule>[];
   final List<String> skipped = <String>[];
 }

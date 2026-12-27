@@ -39,6 +39,12 @@ class SSHProfile {
   /// Named local port-forward rules started with the SSH session.
   final List<PortForwardRule> localForwards;
 
+  /// Named reverse (`RemoteForward`) rules started with the SSH session.
+  final List<PortForwardRule> remoteForwards;
+
+  /// Named dynamic (`DynamicForward`) SOCKS rules started with the session.
+  final List<PortForwardRule> dynamicForwards;
+
   SSHProfile({
     required this.name,
     required this.host,
@@ -60,10 +66,25 @@ class SSHProfile {
     this.jumpProfileId,
     this.macAddress,
     List<PortForwardRule>? localForwards,
+    List<PortForwardRule>? remoteForwards,
+    List<PortForwardRule>? dynamicForwards,
   })  : id = id ?? const Uuid().v4(),
         localForwards = List<PortForwardRule>.unmodifiable(
           localForwards ?? const <PortForwardRule>[],
+        ),
+        remoteForwards = List<PortForwardRule>.unmodifiable(
+          remoteForwards ?? const <PortForwardRule>[],
+        ),
+        dynamicForwards = List<PortForwardRule>.unmodifiable(
+          dynamicForwards ?? const <PortForwardRule>[],
         );
+
+  /// All configured forwards in local, reverse, then dynamic order.
+  List<PortForwardRule> get allForwards => <PortForwardRule>[
+        ...localForwards,
+        ...remoteForwards,
+        ...dynamicForwards,
+      ];
 
   String get agentBaseUrl =>
       '${useHttps ? 'https' : 'http'}://$host:$agentPort';
@@ -123,6 +144,8 @@ class SSHProfile {
     String? macAddress,
     bool clearMacAddress = false,
     List<PortForwardRule>? localForwards,
+    List<PortForwardRule>? remoteForwards,
+    List<PortForwardRule>? dynamicForwards,
   }) {
     return SSHProfile(
       id: id ?? this.id,
@@ -146,6 +169,8 @@ class SSHProfile {
           clearJumpProfileId ? null : (jumpProfileId ?? this.jumpProfileId),
       macAddress: clearMacAddress ? null : (macAddress ?? this.macAddress),
       localForwards: localForwards ?? this.localForwards,
+      remoteForwards: remoteForwards ?? this.remoteForwards,
+      dynamicForwards: dynamicForwards ?? this.dynamicForwards,
     );
   }
 
@@ -173,21 +198,17 @@ class SSHProfile {
       if (macAddress != null) 'macAddress': macAddress,
       'localForwards':
           localForwards.map((PortForwardRule r) => r.toJson()).toList(),
+      'remoteForwards':
+          remoteForwards.map((PortForwardRule r) => r.toJson()).toList(),
+      'dynamicForwards':
+          dynamicForwards.map((PortForwardRule r) => r.toJson()).toList(),
     };
   }
 
   factory SSHProfile.fromJson(Map<String, dynamic> json) {
-    final forwardsRaw = json['localForwards'];
-    final forwards = <PortForwardRule>[];
-    if (forwardsRaw is List) {
-      for (final entry in forwardsRaw) {
-        if (entry is Map) {
-          forwards.add(
-            PortForwardRule.fromJson(Map<String, dynamic>.from(entry)),
-          );
-        }
-      }
-    }
+    final forwards = _parseForwardList(json['localForwards']);
+    final remote = _parseForwardList(json['remoteForwards']);
+    final dynamicRules = _parseForwardList(json['dynamicForwards']);
     return SSHProfile(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -211,7 +232,23 @@ class SSHProfile {
       jumpProfileId: json['jumpProfileId'] as String?,
       macAddress: json['macAddress'] as String?,
       localForwards: forwards,
+      remoteForwards: remote,
+      dynamicForwards: dynamicRules,
     );
+  }
+
+  static List<PortForwardRule> _parseForwardList(Object? raw) {
+    final forwards = <PortForwardRule>[];
+    if (raw is List) {
+      for (final entry in raw) {
+        if (entry is Map) {
+          forwards.add(
+            PortForwardRule.fromJson(Map<String, dynamic>.from(entry)),
+          );
+        }
+      }
+    }
+    return forwards;
   }
 
   bool get _privateKeyLooksLikePem {

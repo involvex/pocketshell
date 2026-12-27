@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ssh_app/models/port_forward_rule.dart';
 import 'package:ssh_app/utils/ssh_config_parser.dart';
 
 void main() {
@@ -57,6 +58,30 @@ Host jumpbox
           '${host.port}|${host.identityFile}|${host.skippedDirectives}';
       expect(encoded.contains('password'), isFalse);
       expect(encoded.toLowerCase().contains('secret'), isFalse);
+    });
+
+    test('parses RemoteForward and DynamicForward', () {
+      const raw = '''
+Host tunnel
+  HostName 10.0.0.8
+  User lukas
+  RemoteForward 8080 127.0.0.1:80
+  DynamicForward 1080
+  ProxyCommand ssh -W %h:%p gateway
+''';
+      final result = parseSshConfig(raw);
+      expect(result.hosts, hasLength(1));
+      final host = result.hosts.single;
+      expect(host.remoteForwards, hasLength(1));
+      expect(host.remoteForwards.single.kind, PortForwardKind.remote);
+      expect(host.remoteForwards.single.remotePort, 8080);
+      expect(host.remoteForwards.single.localPort, 80);
+      expect(host.dynamicForwards, hasLength(1));
+      expect(host.dynamicForwards.single.kind, PortForwardKind.dynamic);
+      expect(host.dynamicForwards.single.localPort, 1080);
+      expect(host.skippedDirectives, contains('ProxyCommand'));
+      expect(host.skippedDirectives, isNot(contains('RemoteForward')));
+      expect(host.skippedDirectives, isNot(contains('DynamicForward')));
     });
 
     test('skips wildcard Host patterns', () {

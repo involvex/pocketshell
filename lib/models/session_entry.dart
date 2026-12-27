@@ -3,10 +3,10 @@ import 'package:uuid/uuid.dart';
 import 'package:xterm/xterm.dart';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:ssh_app/models/port_forward_rule.dart';
-import 'package:ssh_app/services/ssh_local_forward.dart';
+import 'package:ssh_app/services/session_forward_handle.dart';
 import 'ssh_profile.dart';
 
-/// An active named local forward bound for a session.
+/// An active named forward bound for a session.
 class ActivePortForward {
   ActivePortForward({
     required this.rule,
@@ -14,7 +14,10 @@ class ActivePortForward {
   });
 
   final PortForwardRule rule;
-  final SshLocalForward forward;
+  final SessionForwardHandle forward;
+
+  /// Bound listen port for this active forward.
+  int get listenPort => forward.listenPort;
 }
 
 class SessionEntry {

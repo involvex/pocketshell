@@ -36,13 +36,11 @@ class _ProfileManagerState extends State<ProfileManager> {
     final q = _query.trim().toLowerCase();
     final filtered = q.isEmpty
         ? List<SSHProfile>.from(profiles)
-        : profiles
-            .where((p) {
-              return p.name.toLowerCase().contains(q) ||
-                  p.host.toLowerCase().contains(q) ||
-                  p.username.toLowerCase().contains(q);
-            })
-            .toList();
+        : profiles.where((p) {
+            return p.name.toLowerCase().contains(q) ||
+                p.host.toLowerCase().contains(q) ||
+                p.username.toLowerCase().contains(q);
+          }).toList();
     filtered.sort((a, b) {
       if (a.isFavorite != b.isFavorite) {
         return a.isFavorite ? -1 : 1;
@@ -96,9 +94,8 @@ class _ProfileManagerState extends State<ProfileManager> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.download, color: Colors.orange),
-                      onPressed: _importing
-                          ? null
-                          : () => _importSshConfig(context),
+                      onPressed:
+                          _importing ? null : () => _importSshConfig(context),
                     ),
                     IconButton(
                       icon: const Icon(Icons.add, color: Colors.green),
@@ -333,17 +330,9 @@ class _ProfileManagerState extends State<ProfileManager> {
       isFavorite: false,
       jumpProfileId: profile.jumpProfileId,
       macAddress: profile.macAddress,
-      localForwards: profile.localForwards
-          .map(
-            (r) => PortForwardRule(
-              label: r.label,
-              localPort: r.localPort,
-              remoteHost: r.remoteHost,
-              remotePort: r.remotePort,
-              enabled: r.enabled,
-            ),
-          )
-          .toList(),
+      localForwards: profile.localForwards.map(_cloneForward).toList(),
+      remoteForwards: profile.remoteForwards.map(_cloneForward).toList(),
+      dynamicForwards: profile.dynamicForwards.map(_cloneForward).toList(),
     );
     Provider.of<SSHProvider>(context, listen: false).saveProfile(copy);
   }
@@ -379,6 +368,12 @@ class _ProfileManagerState extends State<ProfileManager> {
     var localForwards = List<PortForwardRule>.from(
       profile?.localForwards ?? const <PortForwardRule>[],
     );
+    var remoteForwards = List<PortForwardRule>.from(
+      profile?.remoteForwards ?? const <PortForwardRule>[],
+    );
+    var dynamicForwards = List<PortForwardRule>.from(
+      profile?.dynamicForwards ?? const <PortForwardRule>[],
+    );
     String? selectedKeyId = profile?.privateKey != null &&
             !looksLikePemPrivateKey(profile!.privateKey!)
         ? profile.privateKey
@@ -394,9 +389,8 @@ class _ProfileManagerState extends State<ProfileManager> {
           builder: (context, snapshot) {
             final keys = snapshot.data ?? <SSHKey>[];
             final ssh = Provider.of<SSHProvider>(context, listen: false);
-            final jumpCandidates = ssh.profiles
-                .where((p) => p.id != profile?.id)
-                .toList();
+            final jumpCandidates =
+                ssh.profiles.where((p) => p.id != profile?.id).toList();
             return StatefulBuilder(
               builder: (context, setDialogState) {
                 return AlertDialog(
@@ -551,7 +545,8 @@ class _ProfileManagerState extends State<ProfileManager> {
                           decoration: const InputDecoration(
                             labelText: 'Session Manager',
                           ),
-                          items: SessionManagerX.selectableValues.map((manager) {
+                          items:
+                              SessionManagerX.selectableValues.map((manager) {
                             return DropdownMenuItem(
                               value: manager,
                               child: Text(
@@ -646,6 +641,131 @@ class _ProfileManagerState extends State<ProfileManager> {
                               },
                               icon: const Icon(Icons.add, size: 18),
                               label: const Text('Add forward'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Reverse port forwards',
+                            style: TextStyle(
+                              color: Colors.grey[300],
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        ...remoteForwards.asMap().entries.map((entry) {
+                          final index = entry.key;
+                          final rule = entry.value;
+                          return ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              rule.label.isNotEmpty ? rule.label : rule.summary,
+                            ),
+                            subtitle: Text(
+                              '${rule.summary}'
+                              '${rule.enabled ? '' : ' (disabled)'}',
+                            ),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.delete, size: 20),
+                              onPressed: () {
+                                setDialogState(() {
+                                  remoteForwards = List<PortForwardRule>.from(
+                                    remoteForwards,
+                                  )..removeAt(index);
+                                });
+                              },
+                            ),
+                          );
+                        }),
+                        TextButton.icon(
+                          onPressed: () async {
+                            final added = await _promptReverseForward(
+                              dialogContext,
+                            );
+                            if (added != null) {
+                              setDialogState(() {
+                                remoteForwards = <PortForwardRule>[
+                                  ...remoteForwards,
+                                  added,
+                                ];
+                              });
+                            }
+                          },
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Add reverse'),
+                        ),
+                        const SizedBox(height: 12),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Dynamic SOCKS forwards',
+                            style: TextStyle(
+                              color: Colors.grey[300],
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        ...dynamicForwards.asMap().entries.map((entry) {
+                          final index = entry.key;
+                          final rule = entry.value;
+                          return ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              rule.label.isNotEmpty ? rule.label : rule.summary,
+                            ),
+                            subtitle: Text(
+                              '${rule.summary}'
+                              '${rule.enabled ? '' : ' (disabled)'}',
+                            ),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.delete, size: 20),
+                              onPressed: () {
+                                setDialogState(() {
+                                  dynamicForwards = List<PortForwardRule>.from(
+                                    dynamicForwards,
+                                  )..removeAt(index);
+                                });
+                              },
+                            ),
+                          );
+                        }),
+                        Wrap(
+                          spacing: 8,
+                          children: <Widget>[
+                            TextButton.icon(
+                              onPressed: () {
+                                setDialogState(() {
+                                  dynamicForwards = <PortForwardRule>[
+                                    ...dynamicForwards,
+                                    PortForwardRule.socksPreset,
+                                  ];
+                                });
+                              },
+                              icon: const Icon(Icons.lan, size: 18),
+                              label: const Text('Add SOCKS'),
+                            ),
+                            TextButton.icon(
+                              onPressed: () async {
+                                final added = await _promptDynamicForward(
+                                  dialogContext,
+                                );
+                                if (added != null) {
+                                  setDialogState(() {
+                                    dynamicForwards = <PortForwardRule>[
+                                      ...dynamicForwards,
+                                      added,
+                                    ];
+                                  });
+                                }
+                              },
+                              icon: const Icon(Icons.add, size: 18),
+                              label: const Text('Add SOCKS'),
                             ),
                           ],
                         ),
@@ -754,6 +874,8 @@ class _ProfileManagerState extends State<ProfileManager> {
                           jumpProfileId: jumpProfileId,
                           macAddress: mac,
                           localForwards: localForwards,
+                          remoteForwards: remoteForwards,
+                          dynamicForwards: dynamicForwards,
                         );
                         if (createsJumpCycle(
                           ssh.profiles,
@@ -866,6 +988,160 @@ class _ProfileManagerState extends State<ProfileManager> {
     remoteHostController.dispose();
     remotePortController.dispose();
     return result;
+  }
+
+  Future<PortForwardRule?> _promptReverseForward(BuildContext context) async {
+    final labelController = TextEditingController();
+    final remoteController = TextEditingController(text: '8080');
+    final destHostController = TextEditingController(text: '127.0.0.1');
+    final destPortController = TextEditingController(text: '80');
+    final result = await showDialog<PortForwardRule>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: const Color(0xFF16213E),
+          title: const Text('Reverse port forward'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              TextField(
+                controller: labelController,
+                decoration: const InputDecoration(
+                  labelText: 'Label (optional)',
+                ),
+              ),
+              TextField(
+                controller: remoteController,
+                decoration: const InputDecoration(
+                  labelText: 'Remote bind port',
+                ),
+                keyboardType: TextInputType.number,
+              ),
+              TextField(
+                controller: destHostController,
+                decoration: const InputDecoration(
+                  labelText: 'Destination host (this device)',
+                ),
+              ),
+              TextField(
+                controller: destPortController,
+                decoration: const InputDecoration(
+                  labelText: 'Destination port',
+                ),
+                keyboardType: TextInputType.number,
+              ),
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final remote = int.tryParse(remoteController.text.trim());
+                final dest = int.tryParse(destPortController.text.trim());
+                final host = destHostController.text.trim();
+                if (remote == null ||
+                    dest == null ||
+                    remote <= 0 ||
+                    dest <= 0 ||
+                    host.isEmpty) {
+                  return;
+                }
+                Navigator.pop(
+                  dialogContext,
+                  PortForwardRule(
+                    label: labelController.text.trim(),
+                    localPort: dest,
+                    remoteHost: host,
+                    remotePort: remote,
+                    kind: PortForwardKind.remote,
+                  ),
+                );
+              },
+              child: const Text('Add'),
+            ),
+          ],
+        );
+      },
+    );
+    labelController.dispose();
+    remoteController.dispose();
+    destHostController.dispose();
+    destPortController.dispose();
+    return result;
+  }
+
+  Future<PortForwardRule?> _promptDynamicForward(BuildContext context) async {
+    final labelController = TextEditingController();
+    final localController = TextEditingController(text: '1080');
+    final result = await showDialog<PortForwardRule>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: const Color(0xFF16213E),
+          title: const Text('SOCKS proxy'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              TextField(
+                controller: labelController,
+                decoration: const InputDecoration(
+                  labelText: 'Label (optional)',
+                ),
+              ),
+              TextField(
+                controller: localController,
+                decoration: const InputDecoration(
+                  labelText: 'Local SOCKS port',
+                ),
+                keyboardType: TextInputType.number,
+              ),
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final local = int.tryParse(localController.text.trim());
+                if (local == null || local <= 0) {
+                  return;
+                }
+                Navigator.pop(
+                  dialogContext,
+                  PortForwardRule(
+                    label: labelController.text.trim(),
+                    localPort: local,
+                    remoteHost: '127.0.0.1',
+                    remotePort: 0,
+                    kind: PortForwardKind.dynamic,
+                  ),
+                );
+              },
+              child: const Text('Add'),
+            ),
+          ],
+        );
+      },
+    );
+    labelController.dispose();
+    localController.dispose();
+    return result;
+  }
+
+  PortForwardRule _cloneForward(PortForwardRule rule) {
+    return PortForwardRule(
+      label: rule.label,
+      localPort: rule.localPort,
+      remoteHost: rule.remoteHost,
+      remotePort: rule.remotePort,
+      enabled: rule.enabled,
+      kind: rule.kind,
+    );
   }
 
   void _deleteProfile(BuildContext context, String id) {
