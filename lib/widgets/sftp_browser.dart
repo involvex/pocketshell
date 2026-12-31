@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'package:ssh_app/models/remote_fs_entry.dart';
 import 'package:ssh_app/providers/sftp_controller.dart';
 import 'package:ssh_app/providers/ssh_provider.dart';
+import 'package:ssh_app/services/sftp_archive_service.dart';
 import 'package:ssh_app/services/sftp_helper.dart';
 import 'package:ssh_app/services/share_intent_service.dart';
 import 'package:ssh_app/utils/remote_fs_sort.dart';
@@ -351,9 +352,192 @@ class _SftpBrowserState extends State<SftpBrowser> {
     );
   }
 
+  Future<({String name, SftpArchiveFormat format})?>
+      _promptArchiveOptions({
+    required String initialName,
+    required SftpArchiveFormat initialFormat,
+  }) async {
+    final TextEditingController nameController =
+        TextEditingController(text: initialName);
+    SftpArchiveFormat format = initialFormat;
+    final result = await showDialog<({String name, SftpArchiveFormat format})>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setState) {
+            return AlertDialog(
+              title: const Text('Create archive'),
+              content: SizedBox(
+                width: 320,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    TextField(
+                      controller: nameController,
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Archive name',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    RadioGroup<SftpArchiveFormat>(
+                      groupValue: format,
+                      onChanged: (SftpArchiveFormat? value) {
+                        if (value == null) {
+                          return;
+                        }
+                        setState(() {
+                          format = value;
+                          final String stripped =
+                              SftpArchiveService.stripArchiveExtension(
+                            nameController.text.trim(),
+                          );
+                          nameController.text = stripped.isEmpty
+                              ? 'archive${value.extension}'
+                              : '$stripped${value.extension}';
+                          nameController.selection = TextSelection.collapsed(
+                            offset: nameController.text.length,
+                          );
+                        });
+                      },
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          for (final SftpArchiveFormat option
+                              in SftpArchiveFormat.values)
+                            RadioListTile<SftpArchiveFormat>(
+                              title: Text(option.label),
+                              value: option,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: <Widget>[
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    Navigator.of(dialogContext).pop(
+                      (name: nameController.text.trim(), format: format),
+                    );
+                  },
+                  child: const Text('Create'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    nameController.dispose();
+    if (result == null || result.name.isEmpty) {
+      return null;
+    }
+    return result;
+  }
+
+  Future<void> _createArchiveForEntry(RemoteFsEntry entry) async {
+    final SftpController? controller = _controller;
+    if (controller == null) {
+      return;
+    }
+    final options = await _promptArchiveOptions(
+      initialName: SftpArchiveService.suggestedArchiveName(
+        entry.name,
+        SftpArchiveFormat.zip,
+      ),
+      initialFormat: SftpArchiveFormat.zip,
+    );
+    if (options == null || !mounted) {
+      return;
+    }
+    final String? created = await controller.createArchiveForEntries(
+      <RemoteFsEntry>[entry],
+      options.format,
+      archiveName: options.name,
+    );
+    if (!mounted) {
+      return;
+    }
+    _showOperationSnackBar(
+      controller: controller,
+      success: created != null,
+      successMessage: 'Archive created: $created',
+    );
+  }
+
+  Future<void> _archiveSelected(SftpArchiveFormat format) async {
+    final SftpController? controller = _controller;
+    if (controller == null || controller.selectedEntries.isEmpty) {
+      return;
+    }
+    final List<RemoteFsEntry> entries = controller.selectedEntries;
+    final String initialName = entries.length == 1
+        ? SftpArchiveService.suggestedArchiveName(entries.first.name, format)
+        : 'archive${format.extension}';
+    final options = await _promptArchiveOptions(
+      initialName: initialName,
+      initialFormat: format,
+    );
+    if (options == null || !mounted) {
+      return;
+    }
+    final String? created = await controller.createArchiveForEntries(
+      entries,
+      options.format,
+      archiveName: options.name,
+    );
+    if (!mounted) {
+      return;
+    }
+    if (created != null) {
+      controller.clearSelection();
+    }
+    _showOperationSnackBar(
+      controller: controller,
+      success: created != null,
+      successMessage: 'Archive created: $created',
+    );
+  }
+
+  Future<void> _extractEntry(RemoteFsEntry entry) async {
+    final SftpController? controller = _controller;
+    if (controller == null) {
+      return;
+    }
+    final String destination =
+        SftpArchiveService.extractFolderName(entry.name);
+    if (!await _confirmOverwrite(
+      title: 'Extract archive?',
+      message: 'Extract "${entry.name}" into folder "$destination" '
+          'in the current directory? Existing files with the same '
+          'names may be replaced.',
+      confirmLabel: 'Extract',
+    )) {
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    final bool ok = await controller.extractArchiveEntry(entry);
+    _showOperationSnackBar(
+      controller: controller,
+      success: ok,
+      successMessage: 'Extracted to $destination',
+    );
+  }
+
   Future<bool> _confirmOverwrite({
     required String title,
     required String message,
+    String confirmLabel = 'Overwrite',
   }) async {
     final bool? confirmed = await showDialog<bool>(
       context: context,
@@ -368,7 +552,7 @@ class _SftpBrowserState extends State<SftpBrowser> {
             ),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Overwrite'),
+              child: Text(confirmLabel),
             ),
           ],
         );
@@ -498,6 +682,23 @@ class _SftpBrowserState extends State<SftpBrowser> {
                       children: [
                         Text('${controller.selectedNames.length} selected'),
                         const Spacer(),
+                        PopupMenuButton<SftpArchiveFormat>(
+                          tooltip: 'Create archive from selection',
+                          icon: const Icon(Icons.archive_outlined),
+                          onSelected: _archiveSelected,
+                          itemBuilder: (BuildContext context) {
+                            return <PopupMenuEntry<SftpArchiveFormat>>[
+                              for (final SftpArchiveFormat format
+                                  in SftpArchiveFormat.values)
+                                PopupMenuItem<SftpArchiveFormat>(
+                                  value: format,
+                                  child: Text(
+                                    'Archive as ${format.label.toLowerCase()}',
+                                  ),
+                                ),
+                            ];
+                          },
+                        ),
                         TextButton(
                           onPressed: _downloadSelected,
                           child: const Text('Download'),
@@ -537,6 +738,8 @@ class _SftpBrowserState extends State<SftpBrowser> {
                   onCopyEntry: _copyEntry,
                   onMoveEntry: _moveEntry,
                   onPermissionsEntry: _editPermissions,
+                  onCreateArchiveEntry: _createArchiveForEntry,
+                  onExtractEntry: _extractEntry,
                 ),
               ),
             ],

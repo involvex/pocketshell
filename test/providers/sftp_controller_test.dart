@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ssh_app/models/remote_fs_entry.dart';
 import 'package:ssh_app/providers/sftp_controller.dart';
 import 'package:ssh_app/services/config_service.dart';
+import 'package:ssh_app/services/sftp_archive_service.dart';
 import 'package:ssh_app/services/sftp_helper.dart';
 
 void main() {
@@ -400,6 +401,150 @@ void main() {
       expect(ok, isTrue);
       expect(fake.lastOwnership['C:/a.txt'], (1001, 1002));
       expect(fake.fileModes['C:/a.txt'], 420);
+    });
+
+    test('creates an archive on the host via the archive service', () async {
+      await loadPrefs();
+      final List<String> commands = <String>[];
+      final controller = SftpController(
+        helper: FakeSftpFileSystem(
+          directories: <String, List<RemoteFsEntry>>{
+            'C:/': const <RemoteFsEntry>[
+              RemoteFsEntry(name: 'proj', isDirectory: true),
+            ],
+          },
+        ),
+        archive: SftpArchiveService(
+          exec: (String command) async {
+            commands.add(command);
+            return const SftpArchiveExecResult(exitCode: 0);
+          },
+        ),
+      );
+      await controller.navigateTo('C:/');
+
+      final String? created = await controller.createArchiveForEntries(
+        const <RemoteFsEntry>[
+          RemoteFsEntry(name: 'proj', isDirectory: true),
+        ],
+        SftpArchiveFormat.zip,
+      );
+
+      expect(created, 'proj.zip');
+      expect(commands, hasLength(1));
+      expect(commands.single, contains("zip -r -q -- 'proj.zip' -- 'proj'"));
+      expect(controller.error, isNull);
+    });
+
+    test('appends the format extension to a custom archive name', () async {
+      await loadPrefs();
+      final controller = SftpController(
+        helper: FakeSftpFileSystem(
+          directories: <String, List<RemoteFsEntry>>{
+            'C:/': const <RemoteFsEntry>[
+              RemoteFsEntry(name: 'a.txt', isDirectory: false, size: 1),
+              RemoteFsEntry(name: 'b.txt', isDirectory: false, size: 1),
+            ],
+          },
+        ),
+        archive: SftpArchiveService(
+          exec: (String command) async =>
+              const SftpArchiveExecResult(exitCode: 0),
+        ),
+      );
+      await controller.navigateTo('C:/');
+
+      final String? created = await controller.createArchiveForEntries(
+        const <RemoteFsEntry>[
+          RemoteFsEntry(name: 'a.txt', isDirectory: false, size: 1),
+          RemoteFsEntry(name: 'b.txt', isDirectory: false, size: 1),
+        ],
+        SftpArchiveFormat.tarGz,
+        archiveName: 'backup',
+      );
+
+      expect(created, 'backup.tar.gz');
+    });
+
+    test('extracts an archive into a folder named after it', () async {
+      await loadPrefs();
+      final List<String> commands = <String>[];
+      final controller = SftpController(
+        helper: FakeSftpFileSystem(
+          directories: <String, List<RemoteFsEntry>>{
+            'C:/': const <RemoteFsEntry>[
+              RemoteFsEntry(name: 'bundle.tar.gz', isDirectory: false),
+            ],
+          },
+        ),
+        archive: SftpArchiveService(
+          exec: (String command) async {
+            commands.add(command);
+            return const SftpArchiveExecResult(exitCode: 0);
+          },
+        ),
+      );
+      await controller.navigateTo('C:/');
+
+      final bool ok = await controller.extractArchiveEntry(
+        const RemoteFsEntry(name: 'bundle.tar.gz', isDirectory: false),
+      );
+
+      expect(ok, isTrue);
+      expect(commands.single, contains("tar -xf 'C:/bundle.tar.gz'"));
+      expect(commands.single, contains("-C 'C:/bundle'"));
+    });
+
+    test('archive ops without a service fail with a clear error', () async {
+      await loadPrefs();
+      final controller = SftpController(
+        helper: FakeSftpFileSystem(
+          directories: <String, List<RemoteFsEntry>>{
+            'C:/': const <RemoteFsEntry>[
+              RemoteFsEntry(name: 'a.txt', isDirectory: false, size: 1),
+            ],
+          },
+        ),
+      );
+      await controller.navigateTo('C:/');
+
+      final String? created = await controller.createArchiveForEntries(
+        const <RemoteFsEntry>[
+          RemoteFsEntry(name: 'a.txt', isDirectory: false, size: 1),
+        ],
+        SftpArchiveFormat.zip,
+      );
+
+      expect(created, isNull);
+      expect(
+        controller.error,
+        'Archive operations need an active SSH connection.',
+      );
+    });
+
+    test('rejects extracting a non-archive file', () async {
+      await loadPrefs();
+      final controller = SftpController(
+        helper: FakeSftpFileSystem(
+          directories: <String, List<RemoteFsEntry>>{
+            'C:/': const <RemoteFsEntry>[
+              RemoteFsEntry(name: 'notes.txt', isDirectory: false, size: 1),
+            ],
+          },
+        ),
+        archive: SftpArchiveService(
+          exec: (String command) async =>
+              const SftpArchiveExecResult(exitCode: 0),
+        ),
+      );
+      await controller.navigateTo('C:/');
+
+      final bool ok = await controller.extractArchiveEntry(
+        const RemoteFsEntry(name: 'notes.txt', isDirectory: false, size: 1),
+      );
+
+      expect(ok, isFalse);
+      expect(controller.error, contains('not a supported archive'));
     });
   });
 }
