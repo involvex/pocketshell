@@ -11,6 +11,7 @@ import '../services/ssh_config_import_service.dart';
 import '../services/wake_on_lan_service.dart';
 import '../utils/error_redaction.dart';
 import '../utils/jump_host_utils.dart';
+import '../utils/profile_filter_utils.dart';
 import '../utils/session_manager.dart';
 import '../utils/ssh_auth_utils.dart';
 
@@ -24,6 +25,7 @@ class ProfileManager extends StatefulWidget {
 class _ProfileManagerState extends State<ProfileManager> {
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
+  String? _folderFilter;
   bool _importing = false;
 
   @override
@@ -32,22 +34,15 @@ class _ProfileManagerState extends State<ProfileManager> {
     super.dispose();
   }
 
-  List<SSHProfile> _filteredSorted(List<SSHProfile> profiles) {
-    final q = _query.trim().toLowerCase();
-    final filtered = q.isEmpty
-        ? List<SSHProfile>.from(profiles)
-        : profiles.where((p) {
-            return p.name.toLowerCase().contains(q) ||
-                p.host.toLowerCase().contains(q) ||
-                p.username.toLowerCase().contains(q);
-          }).toList();
-    filtered.sort((a, b) {
-      if (a.isFavorite != b.isFavorite) {
-        return a.isFavorite ? -1 : 1;
-      }
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-    });
-    return filtered;
+  String? _resolvedFolderFilter(List<String> folders, bool hasUnfiled) {
+    final filter = _folderFilter;
+    if (filter == null) {
+      return null;
+    }
+    if (filter.isEmpty) {
+      return hasUnfiled ? filter : null;
+    }
+    return folders.contains(filter) ? filter : null;
   }
 
   @override
@@ -125,76 +120,112 @@ class _ProfileManagerState extends State<ProfileManager> {
                         child: Text('No profiles saved yet'),
                       );
                     }
-                    final visible = _filteredSorted(ssh.profiles);
-                    if (visible.isEmpty) {
-                      return const Center(
-                        child: Text('No profiles match the search'),
-                      );
-                    }
-                    return ListView.builder(
-                      controller: scrollController,
-                      itemCount: visible.length,
-                      itemBuilder: (context, index) {
-                        final profile = visible[index];
-                        return ListTile(
-                          leading: IconButton(
-                            tooltip: profile.isFavorite
-                                ? 'Unpin favorite'
-                                : 'Pin favorite',
-                            icon: Icon(
-                              profile.isFavorite
-                                  ? Icons.star
-                                  : Icons.star_border,
-                              color: profile.isFavorite
-                                  ? Colors.amber
-                                  : Colors.blue,
-                            ),
-                            onPressed: () {
-                              ssh.saveProfile(
-                                profile.copyWith(
-                                  isFavorite: !profile.isFavorite,
-                                ),
-                              );
+                    final folders = distinctFolders(ssh.profiles);
+                    final hasUnfiled =
+                        ssh.profiles.any((p) => p.folder == null);
+                    final folderFilter =
+                        _resolvedFolderFilter(folders, hasUnfiled);
+                    final visible = filterAndSortProfiles(
+                      ssh.profiles,
+                      query: _query,
+                      folder: folderFilter,
+                    );
+                    return Column(
+                      children: <Widget>[
+                        if (folders.isNotEmpty)
+                          _FolderChipBar(
+                            folders: folders,
+                            hasUnfiled: hasUnfiled,
+                            selected: folderFilter,
+                            onSelected: (value) {
+                              setState(() => _folderFilter = value);
                             },
                           ),
-                          title: Text(profile.name),
-                          subtitle: Text(
-                            'SSH ${profile.host}:${profile.port} · '
-                            'Agent ${profile.agentBaseUrl}'
-                            '${profile.tunnelAgent ? ' · tunnel' : ''}'
-                            '${profile.jumpProfileId != null ? ' · jump' : ''}'
-                            '${profile.macAddress != null ? ' · WoL' : ''}',
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              IconButton(
-                                tooltip: 'Duplicate',
-                                icon: const Icon(Icons.copy, size: 20),
-                                onPressed: () =>
-                                    _duplicateProfile(context, profile),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.edit, size: 20),
-                                onPressed: () => _showProfileDialog(
-                                  context,
-                                  profile: profile,
+                        Expanded(
+                          child: visible.isEmpty
+                              ? const Center(
+                                  child: Text('No profiles match the search'),
+                                )
+                              : ListView.builder(
+                                  controller: scrollController,
+                                  itemCount: visible.length,
+                                  itemBuilder: (context, index) {
+                                    final profile = visible[index];
+                                    return ListTile(
+                                      leading: IconButton(
+                                        tooltip: profile.isFavorite
+                                            ? 'Unpin favorite'
+                                            : 'Pin favorite',
+                                        icon: Icon(
+                                          profile.isFavorite
+                                              ? Icons.star
+                                              : Icons.star_border,
+                                          color: profile.isFavorite
+                                              ? Colors.amber
+                                              : Colors.blue,
+                                        ),
+                                        onPressed: () {
+                                          ssh.saveProfile(
+                                            profile.copyWith(
+                                              isFavorite: !profile.isFavorite,
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                      title: Text(profile.name),
+                                      subtitle: Text(
+                                        'SSH ${profile.host}:${profile.port} · '
+                                        'Agent ${profile.agentBaseUrl}'
+                                        '${profile.tunnelAgent ? ' · tunnel' : ''}'
+                                        '${profile.jumpProfileId != null ? ' · jump' : ''}'
+                                        '${profile.macAddress != null ? ' · WoL' : ''}'
+                                        '${profile.folder != null ? ' · ${profile.folder}' : ''}'
+                                        '${profile.tags.isEmpty ? '' : ' ${profile.tags.map((tag) => '#$tag').join(' ')}'}',
+                                      ),
+                                      trailing: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: <Widget>[
+                                          IconButton(
+                                            tooltip: 'Duplicate',
+                                            icon: const Icon(
+                                              Icons.copy,
+                                              size: 20,
+                                            ),
+                                            onPressed: () => _duplicateProfile(
+                                              context,
+                                              profile,
+                                            ),
+                                          ),
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.edit,
+                                              size: 20,
+                                            ),
+                                            onPressed: () => _showProfileDialog(
+                                              context,
+                                              profile: profile,
+                                            ),
+                                          ),
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.delete,
+                                              size: 20,
+                                              color: Colors.red,
+                                            ),
+                                            onPressed: () => _deleteProfile(
+                                              context,
+                                              profile.id,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      onTap: () =>
+                                          _useProfile(context, profile),
+                                    );
+                                  },
                                 ),
-                              ),
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.delete,
-                                  size: 20,
-                                  color: Colors.red,
-                                ),
-                                onPressed: () =>
-                                    _deleteProfile(context, profile.id),
-                              ),
-                            ],
-                          ),
-                          onTap: () => _useProfile(context, profile),
-                        );
-                      },
+                        ),
+                      ],
                     );
                   },
                 ),
@@ -328,6 +359,8 @@ class _ProfileManagerState extends State<ProfileManager> {
       sessionManager: profile.sessionManager,
       tunnelAgent: profile.tunnelAgent,
       isFavorite: false,
+      folder: profile.folder,
+      tags: profile.tags,
       jumpProfileId: profile.jumpProfileId,
       macAddress: profile.macAddress,
       localForwards: profile.localForwards.map(_cloneForward).toList(),
@@ -361,6 +394,10 @@ class _ProfileManagerState extends State<ProfileManager> {
     var allowSelfSignedCerts = profile?.allowSelfSignedCerts ?? false;
     var tunnelAgent = profile?.tunnelAgent ?? false;
     var isFavorite = profile?.isFavorite ?? false;
+    final folderController = TextEditingController(text: profile?.folder ?? '');
+    final tagsController = TextEditingController(
+      text: profile?.tags.join(', ') ?? '',
+    );
     var sessionManager = profile?.sessionManager ?? SessionManager.none;
     String? jumpProfileId = profile?.jumpProfileId;
     final macController =
@@ -391,6 +428,7 @@ class _ProfileManagerState extends State<ProfileManager> {
             final ssh = Provider.of<SSHProvider>(context, listen: false);
             final jumpCandidates =
                 ssh.profiles.where((p) => p.id != profile?.id).toList();
+            final existingFolders = distinctFolders(ssh.profiles);
             return StatefulBuilder(
               builder: (context, setDialogState) {
                 return AlertDialog(
@@ -770,6 +808,39 @@ class _ProfileManagerState extends State<ProfileManager> {
                           ],
                         ),
                         const SizedBox(height: 8),
+                        TextField(
+                          controller: folderController,
+                          decoration: const InputDecoration(
+                            labelText: 'Folder (optional)',
+                          ),
+                        ),
+                        if (existingFolders.isNotEmpty) ...<Widget>[
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: existingFolders
+                                .map(
+                                  (folder) => ActionChip(
+                                    label: Text(folder),
+                                    onPressed: () {
+                                      setDialogState(() {
+                                        folderController.text = folder;
+                                      });
+                                    },
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: tagsController,
+                          decoration: const InputDecoration(
+                            labelText: 'Tags (comma-separated)',
+                          ),
+                        ),
+                        const SizedBox(height: 8),
                         SwitchListTile(
                           title: const Text('Favorite'),
                           value: isFavorite,
@@ -871,6 +942,8 @@ class _ProfileManagerState extends State<ProfileManager> {
                           sessionManager: sessionManager,
                           tunnelAgent: tunnelAgent,
                           isFavorite: isFavorite,
+                          folder: folderController.text,
+                          tags: tagsController.text.split(','),
                           jumpProfileId: jumpProfileId,
                           macAddress: mac,
                           localForwards: localForwards,
@@ -1189,5 +1262,52 @@ class _ProfileManagerState extends State<ProfileManager> {
         );
       }
     }
+  }
+}
+
+class _FolderChipBar extends StatelessWidget {
+  const _FolderChipBar({
+    required this.folders,
+    required this.hasUnfiled,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<String> folders;
+  final bool hasUnfiled;
+  final String? selected;
+  final ValueChanged<String?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Row(
+        children: <Widget>[
+          ChoiceChip(
+            label: const Text('All'),
+            selected: selected == null,
+            onSelected: (_) => onSelected(null),
+          ),
+          for (final folder in folders) ...<Widget>[
+            const SizedBox(width: 8),
+            ChoiceChip(
+              label: Text(folder),
+              selected: selected == folder,
+              onSelected: (_) => onSelected(folder),
+            ),
+          ],
+          if (hasUnfiled) ...<Widget>[
+            const SizedBox(width: 8),
+            ChoiceChip(
+              label: const Text('Unfiled'),
+              selected: selected == '',
+              onSelected: (_) => onSelected(''),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }

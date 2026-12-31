@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   profile rules, session start/stop, and `~/.ssh/config` import. SOCKS and
   reverse binds stay on loopback; a refused reverse bind is logged and does
   not drop the SSH session.
+- Profile folders and tags: optional folder name and comma-separated tags,
+  chip filters in Profile Manager, and search across folder and tag text.
+  Legacy profiles without those fields keep working.
 
 ## [1.6.0] - 2026-12-26
 

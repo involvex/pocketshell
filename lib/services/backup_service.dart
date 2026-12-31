@@ -292,6 +292,13 @@ class BackupService {
         if (map['agentPort'] != null && map['agentPort'] is! int) {
           throw const FormatException('Invalid profile: agentPort must be int');
         }
+        if (map['folder'] != null && map['folder'] is! String) {
+          throw const FormatException(
+              'Invalid profile: folder must be a String');
+        }
+        if (map['tags'] != null && map['tags'] is! List) {
+          throw const FormatException('Invalid profile: tags must be a List');
+        }
       }
     }
     if (data['sshKeys'] is List) {

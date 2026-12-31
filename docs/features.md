@@ -12,7 +12,8 @@ terminal supports colors, scrollback (search + share/export), and a shortcut
 bar for Ctrl, Alt, arrows, and custom snippets (Unix plus PowerShell, with
 `${1:label}` placeholders). Long-press a session chip for health details
 (uptime, reconnects, last error, active forwards). Profiles can be searched,
-pinned as favorites, duplicated, or imported from the host’s `~/.ssh/config`
+filtered by folder, tagged, pinned as favorites, duplicated, or imported from
+the host’s `~/.ssh/config`
 over an active SFTP session (including ProxyJump, LocalForward,
 RemoteForward, DynamicForward, and IdentityFile PEM pull when resolvable).
 PuTTY `.ppk` keys and OpenSSH certificates can be managed in Key Manager.

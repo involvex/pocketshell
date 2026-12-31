@@ -118,8 +118,8 @@ Open text preview → edit → save back with atomic rename + backup (`.bak`) op
 
 ## 5. Profiles, keys, snippets organization (P1–P2)
 
-### 5.1 Folders, tags, favorites, search (P1, M) — **SHIPPED** (search + favorites; folders/tags still open)
-Flat profile list does not scale. Add folders/tags + favorites pin + search bar in `ProfileManager`. Persist `folderId`, `tags`, `isFavorite` in profile JSON (backward compatible via nullable fields).
+### 5.1 Folders, tags, favorites, search (P1, M) — **SHIPPED** (search + favorites; folders/tags in v1.7.0)
+Flat profile list does not scale. Add folders/tags + favorites pin + search bar in `ProfileManager`. Persist optional `folder` name, `tags`, and `isFavorite` in profile JSON (backward compatible via nullable / omitted fields). Folder names are free text; the chip list is derived from profiles.
 
 ### 5.2 Duplicate, QR share, deep-link connect (P1, S) — **SHIPPED** (duplicate; QR/`ssh://` still open)
 Duplicate-profile action; share a profile (host/port/username only, never secrets) via QR or `ssh://user@host:port` link; handle incoming links. Complements existing `sshapp://widget/ssh?profileId=` scheme.

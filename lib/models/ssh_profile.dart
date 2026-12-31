@@ -30,6 +30,12 @@ class SSHProfile {
   /// Pinned to the top of the profile list when true.
   final bool isFavorite;
 
+  /// Optional free-text folder name used to group and filter profiles.
+  final String? folder;
+
+  /// Optional free-text labels used for search and display.
+  final List<String> tags;
+
   /// Optional bastion profile id used for jump-host (ProxyJump) connects.
   final String? jumpProfileId;
 
@@ -63,12 +69,16 @@ class SSHProfile {
     this.sessionManager = SessionManager.none,
     this.tunnelAgent = false,
     this.isFavorite = false,
+    String? folder,
+    List<String>? tags,
     this.jumpProfileId,
     this.macAddress,
     List<PortForwardRule>? localForwards,
     List<PortForwardRule>? remoteForwards,
     List<PortForwardRule>? dynamicForwards,
   })  : id = id ?? const Uuid().v4(),
+        folder = _normalizeFolder(folder),
+        tags = _normalizeTags(tags),
         localForwards = List<PortForwardRule>.unmodifiable(
           localForwards ?? const <PortForwardRule>[],
         ),
@@ -139,6 +149,9 @@ class SSHProfile {
     SessionManager? sessionManager,
     bool? tunnelAgent,
     bool? isFavorite,
+    String? folder,
+    bool clearFolder = false,
+    List<String>? tags,
     String? jumpProfileId,
     bool clearJumpProfileId = false,
     String? macAddress,
@@ -165,6 +178,8 @@ class SSHProfile {
       sessionManager: sessionManager ?? this.sessionManager,
       tunnelAgent: tunnelAgent ?? this.tunnelAgent,
       isFavorite: isFavorite ?? this.isFavorite,
+      folder: clearFolder ? null : (folder ?? this.folder),
+      tags: tags ?? this.tags,
       jumpProfileId:
           clearJumpProfileId ? null : (jumpProfileId ?? this.jumpProfileId),
       macAddress: clearMacAddress ? null : (macAddress ?? this.macAddress),
@@ -194,6 +209,8 @@ class SSHProfile {
       'sessionManager': sessionManager.name,
       'tunnelAgent': tunnelAgent,
       'isFavorite': isFavorite,
+      if (folder != null) 'folder': folder,
+      if (tags.isNotEmpty) 'tags': tags,
       if (jumpProfileId != null) 'jumpProfileId': jumpProfileId,
       if (macAddress != null) 'macAddress': macAddress,
       'localForwards':
@@ -229,12 +246,52 @@ class SSHProfile {
       ),
       tunnelAgent: json['tunnelAgent'] as bool? ?? false,
       isFavorite: json['isFavorite'] as bool? ?? false,
+      folder: json['folder'] is String ? json['folder'] as String : null,
+      tags: _parseTags(json['tags']),
       jumpProfileId: json['jumpProfileId'] as String?,
       macAddress: json['macAddress'] as String?,
       localForwards: forwards,
       remoteForwards: remote,
       dynamicForwards: dynamicRules,
     );
+  }
+
+  static String? _normalizeFolder(String? raw) {
+    if (raw == null) {
+      return null;
+    }
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  static List<String> _normalizeTags(List<String>? raw) {
+    if (raw == null || raw.isEmpty) {
+      return const <String>[];
+    }
+    final seen = <String>{};
+    final tags = <String>[];
+    for (final tag in raw) {
+      final trimmed = tag.trim();
+      if (trimmed.isEmpty) {
+        continue;
+      }
+      if (seen.add(trimmed.toLowerCase())) {
+        tags.add(trimmed);
+      }
+    }
+    return List<String>.unmodifiable(tags);
+  }
+
+  static List<String> _parseTags(Object? raw) {
+    final tags = <String>[];
+    if (raw is List) {
+      for (final entry in raw) {
+        if (entry is String) {
+          tags.add(entry);
+        }
+      }
+    }
+    return tags;
   }
 
   static List<PortForwardRule> _parseForwardList(Object? raw) {

@@ -11,7 +11,7 @@ Guidelines for agents operating on this Flutter SSH application codebase.
 
 ## Current work
 
-App release **v1.6.0** (OpenSSH certificates, live SFTP percent, profile dialog overflow). Unreleased: reverse (`RemoteForward`) and dynamic (`DynamicForward`) SSH forwards. Store listing tag remains **v1.4.3** (signed default + `-izzy` APKs). F-Droid: RFP #4880 + fdroiddata !59275 still target v1.4.3. Izzy: https://codeberg.org/IzzyOnDroid/repodata/issues/1019. Waiting on packager/reviewer replies.
+App release **v1.6.0** (OpenSSH certificates, live SFTP percent, profile dialog overflow). Unreleased: reverse (`RemoteForward`) and dynamic (`DynamicForward`) SSH forwards; profile folders and tags. Store listing tag remains **v1.4.3** (signed default + `-izzy` APKs). F-Droid: RFP #4880 + fdroiddata !59275 still target v1.4.3. Izzy: https://codeberg.org/IzzyOnDroid/repodata/issues/1019. Waiting on packager/reviewer replies.
 
 ## Build Commands
 

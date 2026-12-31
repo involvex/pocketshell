@@ -23,6 +23,8 @@ There are **no open GitHub issues** right now (only open Dependabot PRs [#78](ht
 - [x] v1.5 polish: session health sheet, snippet placeholders, scrollback share, agent queue banner
 - [x] v1.5.1 deps: `local_auth` 3.0.2, `file_picker` 13.4.1, release `upload-artifact` v7
 - [x] v1.6.0: OpenSSH certificate auth, live SFTP transfer percent, profile dialog overflow fix
+- [x] Reverse / dynamic SSH forwards (merged; ships in v1.7.0)
+- [x] Profile folders / tags (ships in v1.7.0)
 
 ---
 
@@ -40,10 +42,8 @@ There are **no open GitHub issues** right now (only open Dependabot PRs [#78](ht
 |---|------|--------|
 | 2 | **i18n** (`flutter_localizations` + ARB) | M |
 | 3 | **Onboarding + demo mode** (no network for reviewers) | M |
-| 4 | **Profile folders / tags** (search + favorites exist) | M |
-| 5 | **Terminal recording** (asciicast export) | M |
-| 6 | **SFTP archive ops** (zip/tar via SSH exec) | M |
-| 7 | **Reverse / dynamic SSH forwards** | M |
+| 4 | **Terminal recording** (asciicast export) | M |
+| 5 | **SFTP archive ops** (zip/tar via SSH exec) | M |
 
 ### P2 — polish & platform
 

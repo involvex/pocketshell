@@ -96,4 +96,94 @@ void main() {
       expect(overflowErrors, isEmpty);
     },
   );
+
+  testWidgets(
+    'folder chips filter profiles and edit dialog fields do not overflow',
+    (WidgetTester tester) async {
+      _setPhoneSurface(tester);
+
+      final List<FlutterErrorDetails> overflowErrors = <FlutterErrorDetails>[];
+      final FlutterExceptionHandler? originalHandler = FlutterError.onError;
+      FlutterError.onError = (FlutterErrorDetails details) {
+        if (details.exceptionAsString().contains('overflowed')) {
+          overflowErrors.add(details);
+        } else {
+          originalHandler?.call(details);
+        }
+      };
+      addTearDown(() {
+        FlutterError.onError = originalHandler;
+      });
+
+      final SSHProfile workProfile = SSHProfile(
+        id: 'work-box',
+        name: 'LabBox',
+        host: '10.0.0.2',
+        username: 'lab',
+        folder: 'Work',
+        tags: const <String>['rdp', 'lab'],
+      );
+      final SSHProfile homeProfile = SSHProfile(
+        id: 'home-box',
+        name: 'HomeBox',
+        host: '10.0.0.3',
+        username: 'home',
+      );
+
+      final SSHProvider ssh = SSHProvider(config: FakeConfigRepository());
+      ssh.profiles = <SSHProfile>[workProfile, homeProfile];
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<SSHProvider>.value(
+          value: ssh,
+          child: MaterialApp(
+            home: Builder(
+              builder: (BuildContext context) {
+                return Scaffold(
+                  body: TextButton(
+                    onPressed: () {
+                      showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        builder: (BuildContext _) => const ProfileManager(),
+                      );
+                    },
+                    child: const Text('Open profiles'),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open profiles'));
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(ChoiceChip, 'All'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Work'), findsOneWidget);
+      expect(find.textContaining('#rdp'), findsOneWidget);
+      expect(find.text('LabBox'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('HomeBox'),
+        80,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('HomeBox'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Work'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('LabBox'), findsOneWidget);
+      expect(find.text('HomeBox'), findsNothing);
+
+      await tester.tap(find.byIcon(Icons.edit).first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit Profile'), findsOneWidget);
+      expect(find.text('Folder (optional)'), findsOneWidget);
+      expect(find.text('Tags (comma-separated)'), findsOneWidget);
+      expect(overflowErrors, isEmpty);
+    },
+  );
 }
