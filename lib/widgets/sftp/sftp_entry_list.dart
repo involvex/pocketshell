@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import 'package:ssh_app/models/remote_fs_entry.dart';
+import 'package:ssh_app/services/sftp_archive_service.dart';
 import 'package:ssh_app/utils/remote_path_utils.dart';
 import 'package:ssh_app/widgets/sftp/sftp_image_preview.dart';
 import 'package:ssh_app/widgets/sftp/sftp_text_preview.dart';
@@ -27,6 +28,8 @@ class SftpEntryList extends StatelessWidget {
     this.onCopyEntry,
     this.onMoveEntry,
     this.onPermissionsEntry,
+    this.onCreateArchiveEntry,
+    this.onExtractEntry,
     this.listBottomPadding = 0,
     super.key,
   });
@@ -49,6 +52,8 @@ class SftpEntryList extends StatelessWidget {
   final Future<void> Function(RemoteFsEntry entry)? onCopyEntry;
   final Future<void> Function(RemoteFsEntry entry)? onMoveEntry;
   final Future<void> Function(RemoteFsEntry entry)? onPermissionsEntry;
+  final Future<void> Function(RemoteFsEntry entry)? onCreateArchiveEntry;
+  final Future<void> Function(RemoteFsEntry entry)? onExtractEntry;
   final double listBottomPadding;
 
   @override
@@ -112,6 +117,8 @@ class SftpEntryList extends StatelessWidget {
                     onCopyEntry: onCopyEntry,
                     onMoveEntry: onMoveEntry,
                     onPermissionsEntry: onPermissionsEntry,
+                    onCreateArchiveEntry: onCreateArchiveEntry,
+                    onExtractEntry: onExtractEntry,
                   );
                 },
               ),
@@ -147,6 +154,8 @@ class _EntryTile extends StatelessWidget {
     this.onCopyEntry,
     this.onMoveEntry,
     this.onPermissionsEntry,
+    this.onCreateArchiveEntry,
+    this.onExtractEntry,
   });
 
   final RemoteFsEntry entry;
@@ -165,6 +174,8 @@ class _EntryTile extends StatelessWidget {
   final Future<void> Function(RemoteFsEntry entry)? onCopyEntry;
   final Future<void> Function(RemoteFsEntry entry)? onMoveEntry;
   final Future<void> Function(RemoteFsEntry entry)? onPermissionsEntry;
+  final Future<void> Function(RemoteFsEntry entry)? onCreateArchiveEntry;
+  final Future<void> Function(RemoteFsEntry entry)? onExtractEntry;
 
   @override
   Widget build(BuildContext context) {
@@ -308,6 +319,26 @@ class _EntryTile extends StatelessWidget {
                   onTap: () async {
                     Navigator.of(sheetContext).pop();
                     await onPermissionsEntry?.call(entry);
+                  },
+                ),
+              if (onCreateArchiveEntry != null && !entry.isSymbolicLink)
+                ListTile(
+                  leading: const Icon(Icons.archive_outlined),
+                  title: const Text('Create archive…'),
+                  onTap: () async {
+                    Navigator.of(sheetContext).pop();
+                    await onCreateArchiveEntry?.call(entry);
+                  },
+                ),
+              if (onExtractEntry != null &&
+                  !entry.isDirectory &&
+                  SftpArchiveService.isArchiveName(entry.name))
+                ListTile(
+                  leading: const Icon(Icons.unarchive_outlined),
+                  title: const Text('Extract…'),
+                  onTap: () async {
+                    Navigator.of(sheetContext).pop();
+                    await onExtractEntry?.call(entry);
                   },
                 ),
               if (onRenameEntry != null)

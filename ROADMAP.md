@@ -24,6 +24,7 @@ There are **no open GitHub issues** right now (only open Dependabot PRs [#78](ht
 - [x] v1.5.1 deps: `local_auth` 3.0.2, `file_picker` 13.4.1, release `upload-artifact` v7
 - [x] v1.6.0: OpenSSH certificate auth, live SFTP transfer percent, profile dialog overflow fix
 - [x] v1.7.0: reverse / dynamic SSH forwards, profile folders and tags
+- [x] SFTP archive ops: remote zip/tar/tar.gz create + extract via SSH exec (POSIX, then PowerShell fallback on Windows hosts)
 
 ---
 
@@ -42,7 +43,6 @@ There are **no open GitHub issues** right now (only open Dependabot PRs [#78](ht
 | 2 | **i18n** (`flutter_localizations` + ARB) | M |
 | 3 | **Onboarding + demo mode** (no network for reviewers) | M |
 | 4 | **Terminal recording** (asciicast export) | M |
-| 5 | **SFTP archive ops** (zip/tar via SSH exec) | M |
 
 ### P2 — polish & platform
 
@@ -54,6 +54,7 @@ There are **no open GitHub issues** right now (only open Dependabot PRs [#78](ht
 | 14 | Voice in / TTS for agent chat |
 | 15 | Opt-in crash diagnostics (privacy-preserving) |
 | 16 | Wider hermetic tests for SSH/SFTP connect paths |
+| 17 | SFTP one-tap download-as-zip (remote create + fetch + cleanup) |
 
 ---
 

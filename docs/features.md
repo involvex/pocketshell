@@ -32,7 +32,10 @@ Explorer foundations include typed listings, sort/filter, hide-dotfiles,
 symlink targets (read-only on tap), mkdir/rename/delete, transfer
 progress/cancel with live percent when size is known and an Android done/fail
 notification when the browser is not open, overwrite confirmation, chmod plus
-numeric uid/gid when reported, and capped text/image preview. Spec:
+numeric uid/gid when reported, capped text/image preview, and remote archive
+ops: create zip/tar/tar.gz from a file, folder, or multi-selection and extract
+archives into a sibling folder, both via SSH exec (POSIX commands first,
+PowerShell fallback on Windows hosts). Spec:
 [2026-07-20-sftp-explorer-foundations.md](https://github.com/involvex/pocketshell/blob/main/docs/superpowers/plans/2026-07-20-sftp-explorer-foundations.md).
 Split terminal|files “workstation” layout remains out of scope.
 

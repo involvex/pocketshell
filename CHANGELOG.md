@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- SFTP archive ops: create zip/tar/tar.gz archives on the host from a file,
+  folder, or multi-selection, and extract zip/tar/tar.gz archives into a
+  sibling folder. Runs over SSH exec (POSIX shell first, PowerShell
+  `Compress-Archive`/`Expand-Archive`/`tar.exe` fallback on Windows hosts);
+  a clear error names both failures when neither works.
+
 
 ## [1.7.0] - 2026-12-31
 

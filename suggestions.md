@@ -107,8 +107,8 @@ Numeric/symbolic chmod UI, recursive option, numeric chown when the server repor
 ### 4.3 Checksum verify after transfer (P1, S) — **SHIPPED**
 SHA-256 compare (remote `sha256sum` via SSH exec vs local hash) with pass/fail badge in `sftp_transfer_banner.dart`. Catches truncated uploads on flaky mobile networks.
 
-### 4.4 Archive handling (P1, M)
-Remote zip/tar create + extract (via SSH exec with fallback error message on Windows hosts without `tar`), download-as-zip for multi-select. Pairs with existing multi-select in `SftpController.selectedNames`.
+### 4.4 Archive handling (P1, M) — **SHIPPED** (remote create + extract; one-tap download-as-zip still open)
+Remote zip/tar create + extract via SSH exec (`SftpArchiveService`: POSIX shell first, PowerShell `Compress-Archive`/`Expand-Archive`/`tar.exe` fallback on Windows hosts, friendly error naming both failures). Entry actions (Create archive… / Extract…) plus a selection-bar archive popup pair with existing multi-select in `SftpController.selectedNames`. One-tap download-as-zip (create + fetch + remote cleanup) remains open.
 
 ### 4.5 Symlink + hidden-file support (P1, S) — **SHIPPED** (link target + hide-dotfiles; resolve-then-open still open)
 Show symlink targets, toggle hidden files, resolve-then-open. Small model change in `RemoteFsEntry` + `SftpHelper` listing flags.

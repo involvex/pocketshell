@@ -9,6 +9,7 @@ import 'package:ssh_app/models/sftp_transfer_job.dart';
 import 'package:ssh_app/services/app_lifecycle_service.dart';
 import 'package:ssh_app/services/config_repository.dart';
 import 'package:ssh_app/services/connection_foreground_service.dart';
+import 'package:ssh_app/services/sftp_archive_service.dart';
 import 'package:ssh_app/services/sftp_checksum_service.dart';
 import 'package:ssh_app/services/sftp_helper.dart';
 import 'package:ssh_app/utils/error_redaction.dart';
@@ -22,14 +23,17 @@ class SftpController extends ChangeNotifier {
     SftpFileSystem? helper,
     ConfigRepository? config,
     SftpChecksumService? checksum,
+    SftpArchiveService? archive,
   })  : assert(client != null || helper != null),
         _helper = helper ?? SftpHelper(client!),
         _config = config ?? ConfigServiceRepository(),
-        _checksum = checksum ?? (client != null ? SftpChecksumService(client) : null);
+        _checksum = checksum ?? (client != null ? SftpChecksumService(client) : null),
+        _archive = archive ?? (client != null ? SftpArchiveService(client: client) : null);
 
   final SftpFileSystem _helper;
   final ConfigRepository _config;
   final SftpChecksumService? _checksum;
+  final SftpArchiveService? _archive;
 
   final List<SftpTransferJob> _queue = <SftpTransferJob>[];
   SftpTransferJob? _activeJob;
@@ -503,6 +507,84 @@ class SftpController extends ChangeNotifier {
     return _runMutation(() async {
       await _helper.copyRemoteFile(fromPath, toPath);
     });
+  }
+
+  /// Creates an archive on the host from [entries] in the current folder.
+  ///
+  /// Returns the created archive file name, or null on failure (see [error]).
+  Future<String?> createArchiveForEntries(
+    List<RemoteFsEntry> entries,
+    SftpArchiveFormat format, {
+    String? archiveName,
+  }) async {
+    final SftpArchiveService? archive = _archive;
+    final List<RemoteFsEntry> usable = entries
+        .where((RemoteFsEntry e) => !e.isParentLink)
+        .toList(growable: false);
+    if (usable.isEmpty) {
+      return null;
+    }
+    if (archive == null) {
+      _error = 'Archive operations need an active SSH connection.';
+      notifyListeners();
+      return null;
+    }
+    final String requested = (archiveName != null && archiveName.trim().isNotEmpty)
+        ? archiveName.trim()
+        : _defaultArchiveName(usable, format);
+    final String resolved =
+        SftpArchiveService.ensureArchiveExtension(requested, format);
+    final bool ok = await _runMutation(() async {
+      await archive.createArchive(
+        directory: _currentPath,
+        archiveName: resolved,
+        entryNames: <String>[for (final RemoteFsEntry e in usable) e.name],
+        format: format,
+      );
+    });
+    return ok ? resolved : null;
+  }
+
+  /// Extracts [entry] into a sibling folder named after the archive.
+  Future<bool> extractArchiveEntry(RemoteFsEntry entry) async {
+    if (entry.isDirectory || entry.isParentLink) {
+      return false;
+    }
+    final SftpArchiveService? archive = _archive;
+    if (archive == null) {
+      _error = 'Archive operations need an active SSH connection.';
+      notifyListeners();
+      return false;
+    }
+    final SftpArchiveFormat? format =
+        SftpArchiveService.formatForName(entry.name);
+    if (format == null) {
+      _error =
+          '"${entry.name}" is not a supported archive (zip, tar, tar.gz).';
+      notifyListeners();
+      return false;
+    }
+    final String destination = RemotePath.join(
+      _currentPath,
+      SftpArchiveService.extractFolderName(entry.name),
+    );
+    return _runMutation(() async {
+      await archive.extractArchive(
+        archivePath: remotePathForEntry(entry),
+        destinationDir: destination,
+        format: format,
+      );
+    });
+  }
+
+  String _defaultArchiveName(
+    List<RemoteFsEntry> entries,
+    SftpArchiveFormat format,
+  ) {
+    if (entries.length == 1) {
+      return SftpArchiveService.suggestedArchiveName(entries.first.name, format);
+    }
+    return 'archive${format.extension}';
   }
 
   Future<bool> remoteFileExists(String fileName) async {
