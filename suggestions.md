@@ -63,7 +63,7 @@ Import host, hostname, user, port, identity file, jump host from desktop/server 
 ### 2.2 Jump host / bastion support (P1, M) — **SHIPPED** (1.4.0; nested multi-hop still open)
 Add `jumpProfileId` to `SSHProfile`; `SSHProvider.connectClient()` dials bastion first, then tunnels (TCP forward via `dartssh2`) to target. UI: "Via jump host" picker in `ssh_client_form.dart`. Essential for Windows lab + cloud setups.
 
-### 2.3 Local/remote port forwarding UI (P1, M) — **SHIPPED** (local 1.4.0; reverse/dynamic unreleased)
+### 2.3 Local/remote port forwarding UI (P1, M) — **SHIPPED** (local 1.4.0; reverse/dynamic 1.7.0)
 Problem: no forwarding found in codebase. Users cannot reach RDP, DBs, or OpenCode behind NAT.
 Proposal: per-profile forward rules (local port → remote host:port, reverse optional); active-forwards list with stop/start; conflict detection on local port bind. Persist in profile JSON.
 
