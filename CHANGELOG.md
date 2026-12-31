@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+
+## [1.7.0] - 2026-12-31
+
+### Changed
+
+- Profile folders and tags, plus reverse and dynamic SSH forwards
 ### Added
 
 - Reverse (`RemoteForward`) and dynamic (`DynamicForward`) SSH forwards:
