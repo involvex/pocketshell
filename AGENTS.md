@@ -11,7 +11,7 @@ Guidelines for agents operating on this Flutter SSH application codebase.
 
 ## Current work
 
-App release **v1.7.0** (profile folders/tags, reverse and dynamic SSH forwards). Store listing tag remains **v1.4.3** (signed default + `-izzy` APKs). F-Droid: RFP #4880 + fdroiddata !59275 still target v1.4.3. Izzy: https://codeberg.org/IzzyOnDroid/repodata/issues/1019. Waiting on packager/reviewer replies.
+App release **v1.7.1** (F-Droid tester fixes on top of v1.7.0; SFTP archive ops). Store listing tag remains **v1.4.3** (signed default + `-izzy` APKs). F-Droid: RFP #4880 + fdroiddata !59275 retargeted to v1.7.1 (full commit 5c1e5f3, Remote Access only; fork pipeline 3272062388 green). Izzy: https://codeberg.org/IzzyOnDroid/repodata/issues/1019. Waiting on tester re-test + packager/reviewer replies.
 
 ## Build Commands
 
