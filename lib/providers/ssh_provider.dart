@@ -28,6 +28,7 @@ import '../utils/error_redaction.dart';
 import '../utils/startup_command_log.dart';
 import '../utils/terminal_context.dart';
 import '../utils/terminal_enter_mapping.dart';
+import '../utils/terminal_output_decoder.dart';
 import 'connection_log_notifier.dart';
 
 class SSHProvider extends ChangeNotifier {
@@ -171,8 +172,23 @@ class SSHProvider extends ChangeNotifier {
     }
 
     profiles = <SSHProfile>[];
+    var skippedProfiles = 0;
     for (final raw in profileData) {
-      profiles.add(await _hydrateProfile(SSHProfile.fromJson(raw)));
+      try {
+        profiles.add(await _hydrateProfile(SSHProfile.fromJson(raw)));
+      } catch (e) {
+        // One malformed (e.g. imported) profile must not abort loading the
+        // rest — previously this threw out of loadConfig and left every
+        // profile after the bad entry invisible/lost.
+        skippedProfiles++;
+        addLog('Skipped malformed saved profile: $e');
+      }
+    }
+    if (skippedProfiles > 0) {
+      addLog(
+        'Skipped $skippedProfiles malformed profile(s); '
+        'the remaining ${profiles.length} loaded normally.',
+      );
     }
 
     final keyData = await _config.getSSHKeys();
@@ -192,7 +208,12 @@ class SSHProvider extends ChangeNotifier {
 
     final sessionData = await _config.getLastSession();
     if (sessionData != null) {
-      lastSession = await _hydrateProfile(SSHProfile.fromJson(sessionData));
+      try {
+        lastSession = await _hydrateProfile(SSHProfile.fromJson(sessionData));
+      } catch (e) {
+        addLog('Ignored malformed last session: $e');
+        lastSession = null;
+      }
     }
 
     await WidgetProfileService.syncProfiles(profiles);
@@ -408,12 +429,19 @@ class SSHProvider extends ChangeNotifier {
       entry.jumpClient = jumpClient;
       entry.shellSession = shell;
 
-      shell.stdout.listen((data) {
-        entry.terminal.write(utf8.decode(data));
-      });
-      shell.stderr.listen((data) {
-        entry.terminal.write(utf8.decode(data));
-      });
+      // Stateful decoders: SSH chunks can split multi-byte UTF-8 sequences
+      // (umlauts, emoji) across packets. Decoding each chunk on its own
+      // corrupts/drops those characters, so buffer incomplete sequences.
+      final stdoutDecoder = TerminalOutputDecoder(onText: entry.terminal.write);
+      final stderrDecoder = TerminalOutputDecoder(onText: entry.terminal.write);
+      shell.stdout.listen(
+        stdoutDecoder.add,
+        onDone: stdoutDecoder.close,
+      );
+      shell.stderr.listen(
+        stderrDecoder.add,
+        onDone: stderrDecoder.close,
+      );
       entry.terminal.onOutput = (data) {
         entry.touch();
         final String transformed = _applyPendingModifiers(data);

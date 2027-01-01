@@ -226,17 +226,27 @@ class SSHProfile {
     final forwards = _parseForwardList(json['localForwards']);
     final remote = _parseForwardList(json['remoteForwards']);
     final dynamicRules = _parseForwardList(json['dynamicForwards']);
+    // Tolerate hand-written/older backups missing id or name: a single
+    // malformed imported profile must not abort loading every other
+    // profile. Missing ids get a fresh uuid (stable enough for display;
+    // the next saveProfiles persists it).
+    final rawId = json['id'] as String?;
+    final rawName = json['name'] as String?;
+    final rawHost = json['host'] as String? ?? '';
+    final rawUsername = json['username'] as String? ?? '';
     return SSHProfile(
-      id: json['id'] as String,
-      name: json['name'] as String,
-      host: json['host'] as String,
-      port: json['port'] as int? ?? 22,
-      username: json['username'] as String,
+      id: (rawId == null || rawId.isEmpty) ? const Uuid().v4() : rawId,
+      name: (rawName == null || rawName.isEmpty)
+          ? (rawHost.isNotEmpty ? rawHost : 'Imported profile')
+          : rawName,
+      host: rawHost,
+      port: _parsePort(json['port']),
+      username: rawUsername,
       password: json['password'] as String?,
       privateKey: json['privateKey'] as String?,
       isServer: json['isServer'] as bool? ?? false,
       startupCommand: json['startupCommand'] as String?,
-      agentPort: json['agentPort'] as int? ?? 5000,
+      agentPort: _parsePort(json['agentPort'], fallback: 5000),
       useHttps: json['useHttps'] as bool? ?? false,
       allowSelfSignedCerts: json['allowSelfSignedCerts'] as bool? ?? false,
       agentUsername: json['agentUsername'] as String? ?? 'opencode',
@@ -254,6 +264,19 @@ class SSHProfile {
       remoteForwards: remote,
       dynamicForwards: dynamicRules,
     );
+  }
+
+  static int _parsePort(Object? raw, {int fallback = 22}) {
+    if (raw is int) {
+      return raw;
+    }
+    if (raw is num) {
+      return raw.toInt();
+    }
+    if (raw is String) {
+      return int.tryParse(raw) ?? fallback;
+    }
+    return fallback;
   }
 
   static String? _normalizeFolder(String? raw) {

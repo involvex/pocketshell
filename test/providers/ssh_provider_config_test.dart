@@ -63,6 +63,105 @@ void main() {
       expect(storedProfiles.first['port'], equals(2222));
     });
 
+    test(
+        'imported profiles survive reload and later saves (no stale overwrite)',
+        () async {
+      final existing = SSHProfile(
+        id: 'orig',
+        name: 'Original',
+        host: '10.0.0.1',
+        username: 'ubuntu',
+      );
+      await provider.saveProfile(existing);
+      expect(provider.profiles, hasLength(1));
+
+      // Simulate BackupService.applyImportedData writing straight to
+      // storage while this provider is alive (the F-Droid loss scenario):
+      // the imported profile exists only in storage until a reload.
+      final imported = SSHProfile(
+        id: 'imported-1',
+        name: 'Imported',
+        host: '10.0.0.9',
+        username: 'lukas',
+      );
+      await fakeRepo.saveProfiles(<Map<String, dynamic>>[
+        existing.toJson(),
+        imported.toJson(),
+      ]);
+
+      // The fix: the import flow reloads the provider from storage.
+      await provider.loadConfig();
+      expect(
+        provider.profiles.map((p) => p.id),
+        containsAll(<String>['orig', 'imported-1']),
+      );
+
+      // A later save must not clobber the imported profile with a stale
+      // in-memory list.
+      final later = SSHProfile(
+        id: 'later',
+        name: 'Later',
+        host: '10.0.0.10',
+        username: 'ubuntu',
+      );
+      await provider.saveProfile(later);
+
+      // Simulated restart with a brand-new provider over the same storage.
+      final restarted = SSHProvider(config: fakeRepo);
+      await restarted.loadConfig();
+      expect(
+        restarted.profiles.map((p) => p.id),
+        containsAll(<String>['orig', 'imported-1', 'later']),
+      );
+      expect(restarted.profiles, hasLength(3));
+    });
+
+    test('one malformed stored profile does not abort loading the rest',
+        () async {
+      final good1 = SSHProfile(
+        id: 'g1',
+        name: 'Good 1',
+        host: '10.0.0.1',
+        username: 'ubuntu',
+      );
+      final good2 = SSHProfile(
+        id: 'g2',
+        name: 'Good 2',
+        host: '10.0.0.2',
+        username: 'ubuntu',
+      );
+      await fakeRepo.saveProfiles(<Map<String, dynamic>>[
+        good1.toJson(),
+        // Malformed entry (host is not a string) between the good ones.
+        <String, dynamic>{'id': 'bad', 'host': 42, 'username': 'x'},
+        good2.toJson(),
+      ]);
+
+      await provider.loadConfig();
+
+      expect(provider.profiles.map((p) => p.id),
+          containsAll(<String>['g1', 'g2']));
+      expect(provider.profiles, hasLength(2));
+    });
+
+    test('stored profile without id or name loads with generated defaults',
+        () async {
+      await fakeRepo.saveProfiles(<Map<String, dynamic>>[
+        <String, dynamic>{
+          'host': '10.0.0.7',
+          'username': 'ubuntu',
+          'port': 2222.0,
+        },
+      ]);
+
+      await provider.loadConfig();
+
+      expect(provider.profiles, hasLength(1));
+      expect(provider.profiles.single.id, isNotEmpty);
+      expect(provider.profiles.single.name, '10.0.0.7');
+      expect(provider.profiles.single.port, 2222);
+    });
+
     test('deleteProfile removes profile from repository', () async {
       final profile = SSHProfile(
         id: 'p1',
