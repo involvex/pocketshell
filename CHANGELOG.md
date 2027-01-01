@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+
+## [1.7.1] - 2027-01-01
+
+### Changed
+
+- F-Droid review fixes: SFTP copy no longer truncates the source file, generated SSH keys are valid OpenSSH keys for all types, terminal output uses a stateful UTF-8 decoder, backup import reloads profiles, and downloads work into SAF-picked folders
 ### Added
 
 - SFTP archive ops: create zip/tar/tar.gz archives on the host from a file,
