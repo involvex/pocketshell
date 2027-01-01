@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'package:ssh_app/models/remote_fs_entry.dart';
 import 'package:ssh_app/providers/sftp_controller.dart';
 import 'package:ssh_app/providers/ssh_provider.dart';
+import 'package:ssh_app/services/saf_file_service.dart';
 import 'package:ssh_app/services/sftp_archive_service.dart';
 import 'package:ssh_app/services/sftp_helper.dart';
 import 'package:ssh_app/services/share_intent_service.dart';
@@ -116,6 +117,29 @@ class _SftpBrowserState extends State<SftpBrowser> {
     }
   }
 
+  /// Picks a download destination. On Android this is usually a SAF
+  /// `content://` tree URI (handled by the SAF gateway); on desktop it is a
+  /// plain `file://` directory.
+  Future<LocalDownloadTarget?> _pickDownloadTarget() async {
+    final Uri? uri = await FilePicker.pickDirectory();
+    if (uri == null) {
+      return null;
+    }
+    final target = LocalDownloadTarget.classify(uri);
+    if (target.kind == LocalTargetKind.unsupported) {
+      if (!mounted) {
+        return null;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(target.unsupportedMessage)),
+      );
+      return null;
+    }
+    return target;
+  }
+
+  /// Picks a local *source* directory for folder upload. SAF trees cannot
+  /// be listed/read as `dart:io` directories, so this stays file-only.
   Future<Directory?> _pickLocalDirectory() async {
     final Uri? uri = await FilePicker.pickDirectory();
     if (uri == null) {
@@ -128,10 +152,13 @@ class _SftpBrowserState extends State<SftpBrowser> {
       return null;
     }
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text(
-          'This folder location cannot be used for recursive transfers yet. '
-          'Use file upload, or pick a folder from local disk on desktop.',
+          uri.scheme == 'content'
+              ? 'Folder upload needs a folder from local disk on this '
+                  'device. Android SAF folders can be used for downloads.'
+              : 'This folder location cannot be used for folder upload. '
+                  'Pick a folder from local disk on this device.',
         ),
       ),
     );
@@ -200,11 +227,13 @@ class _SftpBrowserState extends State<SftpBrowser> {
     if (controller == null || controller.selectedNames.isEmpty) {
       return;
     }
-    final Directory? pickedDirectory = await _pickLocalDirectory();
-    if (pickedDirectory == null) {
+    final LocalDownloadTarget? target = await _pickDownloadTarget();
+    if (target == null) {
       return;
     }
-    final int completed = await controller.downloadSelected(pickedDirectory);
+    final int completed = target.isSafTree
+        ? await controller.downloadSelectedToSaf(target.treeUri)
+        : await controller.downloadSelected(target.directory);
     _showOperationSnackBar(
       controller: controller,
       success: completed > 0 && controller.error == null,
@@ -277,10 +306,37 @@ class _SftpBrowserState extends State<SftpBrowser> {
       return;
     }
 
-    final Directory? localDirectory = await _pickLocalDirectory();
-    if (localDirectory == null) {
+    final LocalDownloadTarget? target = await _pickDownloadTarget();
+    if (target == null) {
       return;
     }
+    if (target.isSafTree) {
+      final bool safExists =
+          await controller.safFileExists(target.treeUri, entry.name);
+      if (safExists &&
+          !await _confirmOverwrite(
+            title: entry.isDirectory
+                ? 'Overwrite local folder?'
+                : 'Overwrite local file?',
+            message: entry.isDirectory
+                ? 'A folder named "${entry.name}" already exists in this '
+                    'location. Existing files with the same names may be '
+                    'replaced. Continue?'
+                : 'A file named "${entry.name}" already exists in this folder. '
+                    'Do you want to replace it?',
+          )) {
+        return;
+      }
+      final bool safSuccess =
+          await controller.downloadToSaf(entry, target.treeUri);
+      _showOperationSnackBar(
+        controller: controller,
+        success: safSuccess,
+        successMessage: 'Downloaded',
+      );
+      return;
+    }
+    final Directory localDirectory = target.directory;
     final String localPath = controller.localDownloadPath(
       localDirectory,
       entry.name,
@@ -352,8 +408,7 @@ class _SftpBrowserState extends State<SftpBrowser> {
     );
   }
 
-  Future<({String name, SftpArchiveFormat format})?>
-      _promptArchiveOptions({
+  Future<({String name, SftpArchiveFormat format})?> _promptArchiveOptions({
     required String initialName,
     required SftpArchiveFormat initialFormat,
   }) async {
@@ -512,8 +567,7 @@ class _SftpBrowserState extends State<SftpBrowser> {
     if (controller == null) {
       return;
     }
-    final String destination =
-        SftpArchiveService.extractFolderName(entry.name);
+    final String destination = SftpArchiveService.extractFolderName(entry.name);
     if (!await _confirmOverwrite(
       title: 'Extract archive?',
       message: 'Extract "${entry.name}" into folder "$destination" '

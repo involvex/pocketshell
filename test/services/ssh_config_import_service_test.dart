@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -319,6 +320,17 @@ class _RecordingSftp implements SftpFileSystem {
     SftpCancelToken? cancelToken,
     int? knownSize,
     bool resumeFromLocal = false,
+  }) {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> downloadToSink(
+    String remotePath,
+    StreamSink<List<int>> sink, {
+    SftpProgress? onProgress,
+    SftpCancelToken? cancelToken,
+    int? knownSize,
   }) {
     throw UnimplementedError();
   }

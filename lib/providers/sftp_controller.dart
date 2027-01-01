@@ -9,12 +9,14 @@ import 'package:ssh_app/models/sftp_transfer_job.dart';
 import 'package:ssh_app/services/app_lifecycle_service.dart';
 import 'package:ssh_app/services/config_repository.dart';
 import 'package:ssh_app/services/connection_foreground_service.dart';
+import 'package:ssh_app/services/saf_file_service.dart';
 import 'package:ssh_app/services/sftp_archive_service.dart';
 import 'package:ssh_app/services/sftp_checksum_service.dart';
 import 'package:ssh_app/services/sftp_helper.dart';
 import 'package:ssh_app/utils/error_redaction.dart';
 import 'package:ssh_app/utils/remote_fs_sort.dart';
 import 'package:ssh_app/utils/remote_path_utils.dart';
+import 'package:ssh_app/utils/sftp_copy_utils.dart';
 
 /// Session-scoped SFTP explorer state and file operations.
 class SftpController extends ChangeNotifier {
@@ -24,14 +26,19 @@ class SftpController extends ChangeNotifier {
     ConfigRepository? config,
     SftpChecksumService? checksum,
     SftpArchiveService? archive,
+    SafFileGateway? safGateway,
   })  : assert(client != null || helper != null),
         _helper = helper ?? SftpHelper(client!),
         _config = config ?? ConfigServiceRepository(),
-        _checksum = checksum ?? (client != null ? SftpChecksumService(client) : null),
-        _archive = archive ?? (client != null ? SftpArchiveService(client: client) : null);
+        _safGateway = safGateway ?? MethodChannelSafFileGateway(),
+        _checksum =
+            checksum ?? (client != null ? SftpChecksumService(client) : null),
+        _archive = archive ??
+            (client != null ? SftpArchiveService(client: client) : null);
 
   final SftpFileSystem _helper;
   final ConfigRepository _config;
+  final SafFileGateway _safGateway;
   final SftpChecksumService? _checksum;
   final SftpArchiveService? _archive;
 
@@ -78,8 +85,9 @@ class SftpController extends ChangeNotifier {
 
   List<SftpTransferJob> get queue => List<SftpTransferJob>.unmodifiable(_queue);
   SftpTransferJob? get activeJob => _activeJob;
-  int get queuedCount =>
-      _queue.where((SftpTransferJob j) => j.status == SftpTransferStatus.queued).length;
+  int get queuedCount => _queue
+      .where((SftpTransferJob j) => j.status == SftpTransferStatus.queued)
+      .length;
 
   bool get verifyTransfers => _verifyTransfers;
   String? get transferVerifyMessage => _transferVerifyMessage;
@@ -343,7 +351,8 @@ class SftpController extends ChangeNotifier {
     if (filename.isEmpty) {
       return false;
     }
-    final SftpTransferJob job = enqueueUpload(localFile, remoteName: remoteName);
+    final SftpTransferJob job =
+        enqueueUpload(localFile, remoteName: remoteName);
     unawaited(_pumpQueue());
     return job.completer.future;
   }
@@ -427,6 +436,148 @@ class SftpController extends ChangeNotifier {
     return completed;
   }
 
+  /// Whether [relativePath] already exists inside the SAF [treeUri].
+  Future<bool> safFileExists(String treeUri, String relativePath) async {
+    try {
+      return await _safGateway.exists(treeUri, relativePath);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Downloads [entry] into a user-picked Android SAF folder ([treeUri] is
+  /// a `content://` tree URI, which has no `dart:io` path). The caller is
+  /// responsible for overwrite confirmation; existing files are replaced.
+  /// Returns true on full success, with [error] describing any failure.
+  Future<bool> downloadToSaf(RemoteFsEntry entry, String treeUri) async {
+    if (entry.isParentLink) {
+      return false;
+    }
+    _loading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      if (entry.isDirectory) {
+        final completed = await _downloadTreeToSaf(
+          remoteDir: RemotePath.join(_currentPath, entry.name),
+          treeUri: treeUri,
+          relativeBase: entry.name,
+        );
+        return completed > 0 && _error == null;
+      }
+      await _downloadFileToSaf(
+        remotePath: RemotePath.join(_currentPath, entry.name),
+        treeUri: treeUri,
+        relativePath: entry.name,
+        knownSize: entry.size,
+      );
+      return true;
+    } catch (e) {
+      _error = redactErrorForDisplay(e);
+      return false;
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Downloads every selected entry into the SAF [treeUri], stopping on the
+  /// first failure. Returns the number of files completed.
+  Future<int> downloadSelectedToSaf(String treeUri) async {
+    _loading = true;
+    _error = null;
+    notifyListeners();
+    var completed = 0;
+    try {
+      for (final entry in selectedEntries) {
+        if (entry.isDirectory) {
+          completed += await _downloadTreeToSaf(
+            remoteDir: RemotePath.join(_currentPath, entry.name),
+            treeUri: treeUri,
+            relativeBase: entry.name,
+          );
+        } else {
+          await _downloadFileToSaf(
+            remotePath: RemotePath.join(_currentPath, entry.name),
+            treeUri: treeUri,
+            relativePath: entry.name,
+            knownSize: entry.size,
+          );
+          completed++;
+        }
+        if (_error != null) {
+          break;
+        }
+      }
+    } catch (e) {
+      _error = redactErrorForDisplay(e);
+    } finally {
+      clearSelection();
+      _loading = false;
+      notifyListeners();
+    }
+    return completed;
+  }
+
+  Future<int> _downloadTreeToSaf({
+    required String remoteDir,
+    required String treeUri,
+    required String relativeBase,
+  }) async {
+    final entries = await _helper.listDir(remoteDir);
+    var completed = 0;
+    for (final entry in entries) {
+      final remotePath = RemotePath.join(remoteDir, entry.name);
+      final relativePath = '$relativeBase/${entry.name}';
+      if (entry.isDirectory) {
+        completed += await _downloadTreeToSaf(
+          remoteDir: remotePath,
+          treeUri: treeUri,
+          relativeBase: relativePath,
+        );
+      } else {
+        await _downloadFileToSaf(
+          remotePath: remotePath,
+          treeUri: treeUri,
+          relativePath: relativePath,
+          knownSize: entry.size,
+        );
+        completed++;
+      }
+    }
+    return completed;
+  }
+
+  Future<void> _downloadFileToSaf({
+    required String remotePath,
+    required String treeUri,
+    required String relativePath,
+    int? knownSize,
+  }) async {
+    final session = await _safGateway.openOutput(
+      treeUri: treeUri,
+      relativePath: relativePath,
+      overwrite: true,
+    );
+    final sink = SafOutputSink(session);
+    try {
+      await _helper.downloadToSink(
+        remotePath,
+        sink,
+        knownSize: knownSize,
+      );
+      // Surface any queued SAF write failures before closing, and let
+      // close() flush the native stream.
+      await sink.flush();
+      await sink.close();
+    } catch (e) {
+      await sink.abort();
+      // abort() already deletes the partial SAF document; forget the
+      // checked error so the caller reports the original failure.
+      throw SafFileException(safDownloadFailureMessage(e, relativePath));
+    }
+  }
+
   /// Sequentially uploads [files], stopping on cancel/error.
   Future<int> uploadMany(List<File> files) async {
     final List<SftpTransferJob> jobs = enqueueUploadMany(files);
@@ -492,21 +643,50 @@ class SftpController extends ChangeNotifier {
     }
     final fromPath = RemotePath.join(_currentPath, entry.name);
     final toPath = RemotePath.join(destinationDir, entry.name);
+    if (SftpCopyUtils.isSameRemotePath(fromPath, toPath)) {
+      _error = '"${entry.name}" is already in this folder.';
+      notifyListeners();
+      return false;
+    }
     return _runMutation(() async {
       await _helper.rename(fromPath, toPath);
     });
   }
 
   /// Copies a file within the remote filesystem (capped stream via helper).
+  ///
+  /// Copying into the same folder (or onto an existing name in the
+  /// destination) picks a unique copy name (`name (copy).ext`) so the
+  /// source — or an existing destination file — is never truncated.
   Future<bool> copyEntry(RemoteFsEntry entry, String destinationDir) async {
     if (entry.isDirectory || entry.isParentLink) {
       return false;
     }
     final fromPath = RemotePath.join(_currentPath, entry.name);
-    final toPath = RemotePath.join(destinationDir, entry.name);
+    final destDir = RemotePath.normalize(destinationDir);
+    final existingNames = await _existingNamesIn(destDir);
+    final toPath = SftpCopyUtils.resolveCopyDestination(
+      sourcePath: fromPath,
+      destinationDir: destDir,
+      existingNamesInDestination: existingNames,
+    );
     return _runMutation(() async {
       await _helper.copyRemoteFile(fromPath, toPath);
     });
+  }
+
+  Future<Set<String>> _existingNamesIn(String dirPath) async {
+    if (SftpCopyUtils.isSameRemotePath(dirPath, _currentPath)) {
+      return _raw.map((RemoteFsEntry e) => e.name).toSet();
+    }
+    try {
+      final entries = await _helper.listDir(dirPath);
+      return entries.map((RemoteFsEntry e) => e.name).toSet();
+    } catch (_) {
+      // Destination listing is best-effort: the helper still copies via a
+      // temp file and refuses self-copies, so the source stays safe.
+      return <String>{};
+    }
   }
 
   /// Creates an archive on the host from [entries] in the current folder.
@@ -529,9 +709,10 @@ class SftpController extends ChangeNotifier {
       notifyListeners();
       return null;
     }
-    final String requested = (archiveName != null && archiveName.trim().isNotEmpty)
-        ? archiveName.trim()
-        : _defaultArchiveName(usable, format);
+    final String requested =
+        (archiveName != null && archiveName.trim().isNotEmpty)
+            ? archiveName.trim()
+            : _defaultArchiveName(usable, format);
     final String resolved =
         SftpArchiveService.ensureArchiveExtension(requested, format);
     final bool ok = await _runMutation(() async {
@@ -559,8 +740,7 @@ class SftpController extends ChangeNotifier {
     final SftpArchiveFormat? format =
         SftpArchiveService.formatForName(entry.name);
     if (format == null) {
-      _error =
-          '"${entry.name}" is not a supported archive (zip, tar, tar.gz).';
+      _error = '"${entry.name}" is not a supported archive (zip, tar, tar.gz).';
       notifyListeners();
       return false;
     }
@@ -582,7 +762,8 @@ class SftpController extends ChangeNotifier {
     SftpArchiveFormat format,
   ) {
     if (entries.length == 1) {
-      return SftpArchiveService.suggestedArchiveName(entries.first.name, format);
+      return SftpArchiveService.suggestedArchiveName(
+          entries.first.name, format);
     }
     return 'archive${format.extension}';
   }
@@ -763,48 +944,48 @@ class SftpController extends ChangeNotifier {
         if (next == null) {
           break;
         }
-      _activeJob = next;
-      next.status = SftpTransferStatus.active;
-      _cancel = SftpCancelToken();
-      next.bytes = 0;
-      _syncTransferFromJob(next);
-      notifyListeners();
-      try {
-        await _executeJob(next);
-        if (_cancel?.isCancelled == true) {
-          next.status = SftpTransferStatus.cancelled;
-          next.completeFailure(false);
-        } else {
-          next.status = SftpTransferStatus.done;
-          await _verifyJob(next);
-          if (next.refreshAfterSuccess) {
-            await _loadAndPersistCurrentPath();
-          }
-          next.completeSuccess();
-          await _notifyTransferFinishedIfNeeded(next);
-        }
-      } catch (e) {
-        final String safeError = redactErrorForDisplay(e);
-        if (_isCancelledError(e) || _cancel?.isCancelled == true) {
-          next.status = SftpTransferStatus.cancelled;
-          next.error = safeError;
-          next.completeFailure(false);
-        } else {
-          next.status = SftpTransferStatus.failed;
-          next.error = safeError;
-          _error = safeError;
-          next.completeFailure(false);
-          await _notifyTransferFinishedIfNeeded(next);
-        }
-        if (next.direction == SftpTransferDirection.download &&
-            !next.isDirectoryTree) {
-          await _deletePartialLocalFile(File(next.localPath));
-        }
-      } finally {
-        _activeJob = null;
-        _clearTransfer();
+        _activeJob = next;
+        next.status = SftpTransferStatus.active;
+        _cancel = SftpCancelToken();
+        next.bytes = 0;
+        _syncTransferFromJob(next);
         notifyListeners();
-      }
+        try {
+          await _executeJob(next);
+          if (_cancel?.isCancelled == true) {
+            next.status = SftpTransferStatus.cancelled;
+            next.completeFailure(false);
+          } else {
+            next.status = SftpTransferStatus.done;
+            await _verifyJob(next);
+            if (next.refreshAfterSuccess) {
+              await _loadAndPersistCurrentPath();
+            }
+            next.completeSuccess();
+            await _notifyTransferFinishedIfNeeded(next);
+          }
+        } catch (e) {
+          final String safeError = redactErrorForDisplay(e);
+          if (_isCancelledError(e) || _cancel?.isCancelled == true) {
+            next.status = SftpTransferStatus.cancelled;
+            next.error = safeError;
+            next.completeFailure(false);
+          } else {
+            next.status = SftpTransferStatus.failed;
+            next.error = safeError;
+            _error = safeError;
+            next.completeFailure(false);
+            await _notifyTransferFinishedIfNeeded(next);
+          }
+          if (next.direction == SftpTransferDirection.download &&
+              !next.isDirectoryTree) {
+            await _deletePartialLocalFile(File(next.localPath));
+          }
+        } finally {
+          _activeJob = null;
+          _clearTransfer();
+          notifyListeners();
+        }
       }
     } finally {
       _isPumping = false;
@@ -874,11 +1055,11 @@ class SftpController extends ChangeNotifier {
       return;
     }
     try {
-      final String localHash =
-          await checksum.localSha256(File(job.localPath));
+      final String localHash = await checksum.localSha256(File(job.localPath));
       final String? remoteHash = await checksum.remoteSha256(job.remotePath);
       if (remoteHash == null) {
-        _transferVerifyMessage = 'Checksum skipped (remote command unavailable)';
+        _transferVerifyMessage =
+            'Checksum skipped (remote command unavailable)';
       } else if (localHash != remoteHash) {
         _transferVerifyMessage = 'Checksum mismatch';
         _error = 'Checksum mismatch for ${job.label}';
@@ -915,8 +1096,7 @@ class SftpController extends ChangeNotifier {
     _transferLabel = label;
     _transferBytes = job.bytes;
     // Tree jobs have no meaningful aggregate byte total for percent UI.
-    _transferTotal =
-        job.isDirectoryTree ? null : (job.total ?? job.knownSize);
+    _transferTotal = job.isDirectoryTree ? null : (job.total ?? job.knownSize);
   }
 
   Future<bool> _runMutation(
@@ -1171,9 +1351,8 @@ class SftpController extends ChangeNotifier {
     final String verb = job.direction == SftpTransferDirection.upload
         ? (failed ? 'Upload failed' : 'Upload finished')
         : (failed ? 'Download failed' : 'Download finished');
-    final String body = failed
-        ? '${job.label}: ${job.error ?? 'Transfer failed'}'
-        : job.label;
+    final String body =
+        failed ? '${job.label}: ${job.error ?? 'Transfer failed'}' : job.label;
     await ConnectionForegroundService.notifyTransferFinished(
       title: verb,
       body: body,
