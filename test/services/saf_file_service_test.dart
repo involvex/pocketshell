@@ -27,7 +27,12 @@ void main() {
       );
       expect(target.kind, LocalTargetKind.fileSystem);
       expect(target.isSafTree, isFalse);
-      expect(target.directory.path, '/storage/emulated/0/Download');
+      // toFilePath() uses host separators (\) on Windows; normalise so the
+      // expectation holds on every platform the suite runs on.
+      expect(
+        target.directory.path.replaceAll(r'\', '/'),
+        '/storage/emulated/0/Download',
+      );
     });
 
     test('content tree URIs are SAF targets, not filesystem paths', () {
