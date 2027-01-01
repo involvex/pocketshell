@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -5,6 +6,7 @@ import 'dart:typed_data';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:ssh_app/models/remote_fs_entry.dart';
 import 'package:ssh_app/utils/remote_path_utils.dart';
+import 'package:ssh_app/utils/sftp_copy_utils.dart';
 
 typedef SftpProgress = void Function(int bytesTransferred, int? totalBytes);
 
@@ -25,6 +27,17 @@ abstract interface class SftpFileSystem {
     SftpCancelToken? cancelToken,
     int? knownSize,
     bool resumeFromLocal = false,
+  });
+
+  /// Streams a remote file into an arbitrary [sink] (e.g. an Android SAF
+  /// output document, which has no `dart:io` File path). The caller owns
+  /// the sink lifecycle: this method never closes it.
+  Future<void> downloadToSink(
+    String remotePath,
+    StreamSink<List<int>> sink, {
+    SftpProgress? onProgress,
+    SftpCancelToken? cancelToken,
+    int? knownSize,
   });
   Future<int?> statMode(String path);
   Future<void> setPermissions(
@@ -143,7 +156,12 @@ class SftpHelper implements SftpFileSystem {
   @override
   Future<void> rename(String from, String to) async {
     final sftp = await _sftp();
-    await sftp.rename(RemotePath.normalize(from), RemotePath.normalize(to));
+    final sourcePath = RemotePath.normalize(from);
+    final destPath = RemotePath.normalize(to);
+    if (SftpCopyUtils.isSameRemotePath(sourcePath, destPath)) {
+      throw StateError('Source and destination are the same file: $sourcePath');
+    }
+    await sftp.rename(sourcePath, destPath);
   }
 
   @override
@@ -218,6 +236,37 @@ class SftpHelper implements SftpFileSystem {
     } finally {
       await remoteFile.close();
       await sink.close();
+    }
+  }
+
+  @override
+  Future<void> downloadToSink(
+    String remotePath,
+    StreamSink<List<int>> sink, {
+    SftpProgress? onProgress,
+    SftpCancelToken? cancelToken,
+    int? knownSize,
+  }) async {
+    final sftp = await _sftp();
+    final normalizedPath = RemotePath.normalize(remotePath);
+    RemotePath.assertNoTraversal(normalizedPath);
+    final remoteFile = await sftp.open(
+      normalizedPath,
+      mode: SftpFileOpenMode.read,
+    );
+    var transferred = 0;
+    try {
+      await for (final chunk in remoteFile.read()) {
+        if (cancelToken?.isCancelled == true) {
+          throw StateError('Transfer cancelled');
+        }
+        if (chunk.isEmpty) continue;
+        sink.add(chunk);
+        transferred += chunk.length;
+        onProgress?.call(transferred, knownSize);
+      }
+    } finally {
+      await remoteFile.close();
     }
   }
 
@@ -393,23 +442,69 @@ class SftpHelper implements SftpFileSystem {
     final destPath = RemotePath.normalize(toPath);
     RemotePath.assertNoTraversal(sourcePath);
     RemotePath.assertNoTraversal(destPath);
+    // Self-copy must never truncate the source: opening the destination
+    // with truncate when source == destination empties the original file
+    // before a single byte is read (the F-Droid review's 0-byte bug).
+    if (SftpCopyUtils.isSameRemotePath(sourcePath, destPath)) {
+      throw StateError(
+        'Cannot copy a file onto itself: $sourcePath. '
+        'Choose a different name or destination.',
+      );
+    }
+
+    // Copy into a sibling temp file first, then rename over the destination.
+    // The destination (and always the source) stays intact if the transfer
+    // is interrupted, and the source is never opened for writing.
+    var tempPath = '$destPath.pocketshell-copy.tmp';
+    var suffix = 1;
+    while (SftpCopyUtils.isSameRemotePath(tempPath, sourcePath) ||
+        SftpCopyUtils.isSameRemotePath(tempPath, destPath)) {
+      suffix++;
+      tempPath = '$destPath.pocketshell-copy.tmp.$suffix';
+    }
+    RemotePath.assertNoTraversal(tempPath);
+
     final source = await sftp.open(sourcePath, mode: SftpFileOpenMode.read);
-    final dest = await sftp.open(
-      destPath,
-      mode: SftpFileOpenMode.write |
-          SftpFileOpenMode.create |
-          SftpFileOpenMode.truncate,
-    );
     try {
-      var offset = 0;
-      await for (final chunk in source.read()) {
-        if (chunk.isEmpty) continue;
-        await dest.writeBytes(Uint8List.fromList(chunk), offset: offset);
-        offset += chunk.length;
+      final temp = await sftp.open(
+        tempPath,
+        mode: SftpFileOpenMode.write |
+            SftpFileOpenMode.create |
+            SftpFileOpenMode.truncate,
+      );
+      try {
+        var offset = 0;
+        await for (final chunk in source.read()) {
+          if (chunk.isEmpty) continue;
+          await temp.writeBytes(Uint8List.fromList(chunk), offset: offset);
+          offset += chunk.length;
+        }
+      } finally {
+        await temp.close();
       }
+    } catch (_) {
+      await _removeQuietly(tempPath);
+      rethrow;
     } finally {
       await source.close();
-      await dest.close();
+    }
+
+    try {
+      if (await exists(destPath)) {
+        await removeFile(destPath);
+      }
+      await rename(tempPath, destPath);
+    } catch (_) {
+      await _removeQuietly(tempPath);
+      rethrow;
+    }
+  }
+
+  Future<void> _removeQuietly(String path) async {
+    try {
+      await removeFile(path);
+    } catch (_) {
+      // Best-effort temp cleanup; the original error/result stands.
     }
   }
 
@@ -493,7 +588,6 @@ class SftpHelper implements SftpFileSystem {
       return null;
     }
   }
-
 }
 
 String _formatPreviewLimit(int maxBytes) {
