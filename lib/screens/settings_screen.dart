@@ -21,6 +21,7 @@ import '../widgets/terminal_input_settings.dart';
 import '../widgets/ai_provider_settings.dart';
 import '../widgets/opencode_config_sheet.dart';
 import '../providers/agent_provider.dart';
+import '../providers/snippet_provider.dart';
 import '../providers/ssh_provider.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -270,9 +271,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(message)),
         );
-        // Reload settings provider so theme/shortcuts update immediately
+        // Reload every provider the backup touches so imported profiles,
+        // keys, and snippets show immediately. Without this, SSHProvider
+        // kept its stale in-memory list and the next saveProfile()/
+        // deleteProfile() overwrote storage with that stale list —
+        // permanently losing the just-imported profiles.
         await Provider.of<SettingsProvider>(context, listen: false)
             .loadSettings();
+        if (!mounted) return;
+        await Provider.of<SSHProvider>(context, listen: false).loadConfig();
+        if (!mounted) return;
+        await Provider.of<SnippetProvider>(context, listen: false)
+            .loadSnippets();
       }
     } catch (e) {
       if (mounted) {

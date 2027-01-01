@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:uuid/uuid.dart';
 
 import 'backup_crypto.dart';
 import 'config_service.dart';
@@ -197,18 +198,27 @@ class BackupService {
   static Future<void> applyImportedData(Map<String, dynamic> data) async {
     if (data['profiles'] is List) {
       final profileMaps = <Map<String, dynamic>>[];
+      final seenProfileIds = <String>{};
       for (final raw in data['profiles'] as List<dynamic>) {
         final map = Map<String, dynamic>.from(raw as Map);
-        final id = map['id'] as String?;
-        if (id != null) {
-          final password = map['password'] as String?;
-          final agentPassword = map['agentPassword'] as String?;
-          if (password != null && password.isNotEmpty) {
-            await SecureStorageService.writeProfilePassword(id, password);
-          }
-          if (agentPassword != null && agentPassword.isNotEmpty) {
-            await SecureStorageService.writeAgentPassword(id, agentPassword);
-          }
+        // Backups missing an id (or repeating one) used to import profiles
+        // that SSHProfile.fromJson then rejected or that collided in the
+        // provider's id-based save/delete logic. Assign a fresh id before
+        // any secret is stored under it so every imported profile persists.
+        final rawId = map['id'] as String?;
+        final id =
+            (rawId == null || rawId.isEmpty || !seenProfileIds.add(rawId))
+                ? const Uuid().v4()
+                : rawId;
+        seenProfileIds.add(id);
+        map['id'] = id;
+        final password = map['password'] as String?;
+        final agentPassword = map['agentPassword'] as String?;
+        if (password != null && password.isNotEmpty) {
+          await SecureStorageService.writeProfilePassword(id, password);
+        }
+        if (agentPassword != null && agentPassword.isNotEmpty) {
+          await SecureStorageService.writeAgentPassword(id, agentPassword);
         }
         map.remove('password');
         map.remove('agentPassword');
@@ -227,18 +237,22 @@ class BackupService {
     }
     if (data['sshKeys'] is List) {
       final keyMaps = <Map<String, dynamic>>[];
+      final seenKeyIds = <String>{};
       for (final raw in data['sshKeys'] as List<dynamic>) {
         final map = Map<String, dynamic>.from(raw as Map);
-        final id = map['id'] as String?;
+        final rawId = map['id'] as String?;
+        final id = (rawId == null || rawId.isEmpty || !seenKeyIds.add(rawId))
+            ? const Uuid().v4()
+            : rawId;
+        seenKeyIds.add(id);
+        map['id'] = id;
         final pem = map['privateKey'] as String?;
         final passphrase = map['passphrase'] as String?;
-        if (id != null) {
-          if (pem != null && pem.isNotEmpty) {
-            await SecureStorageService.writePrivateKey(id, pem);
-          }
-          if (passphrase != null && passphrase.isNotEmpty) {
-            await SecureStorageService.writeKeyPassphrase(id, passphrase);
-          }
+        if (pem != null && pem.isNotEmpty) {
+          await SecureStorageService.writePrivateKey(id, pem);
+        }
+        if (passphrase != null && passphrase.isNotEmpty) {
+          await SecureStorageService.writeKeyPassphrase(id, passphrase);
         }
         // Exclude privateKey and passphrase from SharedPreferences blob
         map.remove('privateKey');

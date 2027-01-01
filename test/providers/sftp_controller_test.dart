@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -6,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ssh_app/models/remote_fs_entry.dart';
 import 'package:ssh_app/providers/sftp_controller.dart';
 import 'package:ssh_app/services/config_service.dart';
+import 'package:ssh_app/services/saf_file_service.dart';
 import 'package:ssh_app/services/sftp_archive_service.dart';
 import 'package:ssh_app/services/sftp_helper.dart';
 
@@ -191,7 +193,8 @@ void main() {
       expect(fake.uploadedPaths, <String>['C:/a.txt', 'C:/b.txt']);
     });
 
-    test('uploadNamedFiles uses display names for shared cache paths', () async {
+    test('uploadNamedFiles uses display names for shared cache paths',
+        () async {
       await loadPrefs();
       final fake = FakeSftpFileSystem(
         directories: <String, List<RemoteFsEntry>>{
@@ -546,7 +549,284 @@ void main() {
       expect(ok, isFalse);
       expect(controller.error, contains('not a supported archive'));
     });
+
+    test('copy within the same folder creates a copy and keeps original',
+        () async {
+      await loadPrefs();
+      final fake = FakeSftpFileSystem(
+        directories: <String, List<RemoteFsEntry>>{
+          'C:/docs': const <RemoteFsEntry>[
+            RemoteFsEntry(name: 'notes.txt', isDirectory: false, size: 5),
+          ],
+        },
+        fileContents: <String, List<int>>{
+          'C:/docs/notes.txt': <int>[104, 101, 108, 108, 111],
+        },
+      );
+      final controller = SftpController(helper: fake);
+      await controller.navigateTo('C:/docs');
+
+      final bool ok = await controller.copyEntry(
+        const RemoteFsEntry(name: 'notes.txt', isDirectory: false, size: 5),
+        'C:/docs',
+      );
+
+      expect(ok, isTrue);
+      // The helper must never be asked to copy a file onto itself.
+      expect(fake.recordedCopies, hasLength(1));
+      expect(fake.recordedCopies.single.$1, 'C:/docs/notes.txt');
+      expect(fake.recordedCopies.single.$2, 'C:/docs/notes (copy).txt');
+      // Original intact (regression: was truncated to 0 bytes), copy equal.
+      expect(fake.fileContents['C:/docs/notes.txt'],
+          <int>[104, 101, 108, 108, 111]);
+      expect(fake.fileContents['C:/docs/notes (copy).txt'],
+          <int>[104, 101, 108, 108, 111]);
+    });
+
+    test('repeated same-folder copies pick increasing unique names', () async {
+      await loadPrefs();
+      final fake = FakeSftpFileSystem(
+        directories: <String, List<RemoteFsEntry>>{
+          'C:/': const <RemoteFsEntry>[
+            RemoteFsEntry(name: 'a.txt', isDirectory: false, size: 1),
+            RemoteFsEntry(name: 'a (copy).txt', isDirectory: false, size: 1),
+          ],
+        },
+        fileContents: <String, List<int>>{
+          'C:/a.txt': <int>[65],
+          'C:/a (copy).txt': <int>[65],
+        },
+      );
+      final controller = SftpController(helper: fake);
+      await controller.navigateTo('C:/');
+
+      final bool ok = await controller.copyEntry(
+        const RemoteFsEntry(name: 'a.txt', isDirectory: false, size: 1),
+        'C:/',
+      );
+
+      expect(ok, isTrue);
+      expect(fake.recordedCopies.single.$2, 'C:/a (copy 2).txt');
+      expect(fake.fileContents['C:/a.txt'], <int>[65]);
+    });
+
+    test('copy to another folder keeps the name and content', () async {
+      await loadPrefs();
+      final fake = FakeSftpFileSystem(
+        directories: <String, List<RemoteFsEntry>>{
+          'C:/docs': const <RemoteFsEntry>[
+            RemoteFsEntry(name: 'notes.txt', isDirectory: false, size: 3),
+          ],
+          'C:/backup': const <RemoteFsEntry>[],
+        },
+        fileContents: <String, List<int>>{
+          'C:/docs/notes.txt': <int>[1, 2, 3],
+        },
+      );
+      final controller = SftpController(helper: fake);
+      await controller.navigateTo('C:/docs');
+
+      final bool ok = await controller.copyEntry(
+        const RemoteFsEntry(name: 'notes.txt', isDirectory: false, size: 3),
+        'C:/backup',
+      );
+
+      expect(ok, isTrue);
+      expect(fake.recordedCopies.single.$2, 'C:/backup/notes.txt');
+      expect(fake.fileContents['C:/backup/notes.txt'], <int>[1, 2, 3]);
+      expect(fake.fileContents['C:/docs/notes.txt'], <int>[1, 2, 3]);
+    });
+
+    test('move within the same folder is rejected without a rename', () async {
+      await loadPrefs();
+      final fake = FakeSftpFileSystem(
+        directories: <String, List<RemoteFsEntry>>{
+          'C:/docs': const <RemoteFsEntry>[
+            RemoteFsEntry(name: 'notes.txt', isDirectory: false, size: 3),
+          ],
+        },
+        fileContents: <String, List<int>>{
+          'C:/docs/notes.txt': <int>[1, 2, 3],
+        },
+      );
+      final controller = SftpController(helper: fake);
+      await controller.navigateTo('C:/docs');
+
+      final bool ok = await controller.moveEntry(
+        const RemoteFsEntry(name: 'notes.txt', isDirectory: false, size: 3),
+        'C:/docs',
+      );
+
+      expect(ok, isFalse);
+      expect(fake.renamedPaths, isEmpty);
+      expect(controller.error, contains('already in this folder'));
+      expect(fake.fileContents['C:/docs/notes.txt'], <int>[1, 2, 3]);
+    });
+
+    test('downloadToSaf writes a file into the picked SAF folder', () async {
+      await loadPrefs();
+      final fake = FakeSftpFileSystem(
+        directories: <String, List<RemoteFsEntry>>{
+          'C:/': const <RemoteFsEntry>[
+            RemoteFsEntry(name: 'a.txt', isDirectory: false, size: 3),
+          ],
+        },
+        fileContents: <String, List<int>>{
+          'C:/a.txt': <int>[7, 8, 9],
+        },
+      );
+      final saf = _FakeSafGateway();
+      final controller = SftpController(helper: fake, safGateway: saf);
+      await controller.navigateTo('C:/');
+
+      final bool ok = await controller.downloadToSaf(
+        const RemoteFsEntry(name: 'a.txt', isDirectory: false, size: 3),
+        'content://tree/primary%3ADownload',
+      );
+
+      expect(ok, isTrue);
+      expect(controller.error, isNull);
+      expect(saf.files['a.txt'], Uint8List.fromList(<int>[7, 8, 9]));
+      expect(saf.openedPaths, <String>['a.txt']);
+    });
+
+    test('downloadToSaf writes a directory tree with nested SAF paths',
+        () async {
+      await loadPrefs();
+      final fake = FakeSftpFileSystem(
+        directories: <String, List<RemoteFsEntry>>{
+          'C:/': const <RemoteFsEntry>[
+            RemoteFsEntry(name: 'proj', isDirectory: true),
+          ],
+          'C:/proj': const <RemoteFsEntry>[
+            RemoteFsEntry(name: 'a.txt', isDirectory: false, size: 1),
+            RemoteFsEntry(name: 'sub', isDirectory: true),
+          ],
+          'C:/proj/sub': const <RemoteFsEntry>[
+            RemoteFsEntry(name: 'b.txt', isDirectory: false, size: 1),
+          ],
+        },
+        fileContents: <String, List<int>>{
+          'C:/proj/a.txt': <int>[1],
+          'C:/proj/sub/b.txt': <int>[2],
+        },
+      );
+      final saf = _FakeSafGateway();
+      final controller = SftpController(helper: fake, safGateway: saf);
+      await controller.navigateTo('C:/');
+
+      final bool ok = await controller.downloadToSaf(
+        const RemoteFsEntry(name: 'proj', isDirectory: true),
+        'content://tree/primary%3ADownload',
+      );
+
+      expect(ok, isTrue);
+      expect(
+        saf.files.keys,
+        containsAll(<String>['proj/a.txt', 'proj/sub/b.txt']),
+      );
+    });
+
+    test('downloadToSaf surfaces gateway failures and aborts partials',
+        () async {
+      await loadPrefs();
+      final fake = FakeSftpFileSystem(
+        directories: <String, List<RemoteFsEntry>>{
+          'C:/': const <RemoteFsEntry>[
+            RemoteFsEntry(name: 'a.txt', isDirectory: false, size: 3),
+          ],
+        },
+        fileContents: <String, List<int>>{
+          'C:/a.txt': <int>[7, 8, 9],
+        },
+      );
+      final saf = _FakeSafGateway()
+        ..openError = SafFileException(
+          'Android denied access to the selected folder.',
+          code: 'PERMISSION',
+        );
+      final controller = SftpController(helper: fake, safGateway: saf);
+      await controller.navigateTo('C:/');
+
+      final bool ok = await controller.downloadToSaf(
+        const RemoteFsEntry(name: 'a.txt', isDirectory: false, size: 3),
+        'content://tree/primary%3ADownload',
+      );
+
+      expect(ok, isFalse);
+      expect(controller.error, contains('denied access'));
+      expect(saf.files, isEmpty);
+    });
+
+    test('safFileExists delegates to the gateway', () async {
+      await loadPrefs();
+      final saf = _FakeSafGateway()..files['a.txt'] = Uint8List(0);
+      final controller = SftpController(
+        helper: FakeSftpFileSystem(),
+        safGateway: saf,
+      );
+      expect(
+        await controller.safFileExists('content://tree/x', 'a.txt'),
+        isTrue,
+      );
+      expect(
+        await controller.safFileExists('content://tree/x', 'missing.txt'),
+        isFalse,
+      );
+    });
   });
+}
+
+class _FakeSafGateway implements SafFileGateway {
+  final Map<String, Uint8List> files = <String, Uint8List>{};
+  final List<String> openedPaths = <String>[];
+  SafFileException? openError;
+
+  @override
+  Future<bool> exists(String treeUri, String relativePath) async =>
+      files.containsKey(relativePath);
+
+  @override
+  Future<void> delete(String treeUri, String relativePath) async {
+    files.remove(relativePath);
+  }
+
+  @override
+  Future<SafOutputSession> openOutput({
+    required String treeUri,
+    required String relativePath,
+    required bool overwrite,
+  }) async {
+    final error = openError;
+    if (error != null) {
+      throw error;
+    }
+    openedPaths.add(relativePath);
+    return _FakeSafSession(this, relativePath);
+  }
+}
+
+class _FakeSafSession implements SafOutputSession {
+  _FakeSafSession(this._gateway, this._path);
+
+  final _FakeSafGateway _gateway;
+  final String _path;
+  final BytesBuilder _buffer = BytesBuilder();
+
+  @override
+  Future<void> write(Uint8List bytes) async {
+    _buffer.add(bytes);
+  }
+
+  @override
+  Future<void> close() async {
+    _gateway.files[_path] = _buffer.takeBytes();
+  }
+
+  @override
+  Future<void> abort() async {
+    _gateway.files.remove(_path);
+  }
 }
 
 class FakeSftpFileSystem implements SftpFileSystem {
@@ -615,6 +895,25 @@ class FakeSftpFileSystem implements SftpFileSystem {
   }
 
   @override
+  Future<void> downloadToSink(
+    String remotePath,
+    StreamSink<List<int>> sink, {
+    SftpProgress? onProgress,
+    SftpCancelToken? cancelToken,
+    int? knownSize,
+  }) async {
+    final bytes = _fileContents[remotePath];
+    if (bytes == null) {
+      throw StateError('Missing remote file: $remotePath');
+    }
+    if (cancelToken?.isCancelled == true) {
+      throw StateError('Transfer cancelled');
+    }
+    sink.add(Uint8List.fromList(bytes));
+    onProgress?.call(bytes.length, knownSize ?? bytes.length);
+  }
+
+  @override
   Future<int?> statMode(String path) async => _fileModes[path];
 
   @override
@@ -672,9 +971,26 @@ class FakeSftpFileSystem implements SftpFileSystem {
     throw UnimplementedError();
   }
 
+  final List<(String, String)> renamedPaths = <(String, String)>[];
+  final List<(String, String)> recordedCopies = <(String, String)>[];
+
+  /// File contents by path (mutable copy of the constructor seed).
+  Map<String, List<int>> get fileContents =>
+      Map<String, List<int>>.unmodifiable(_fileContents);
+
   @override
-  Future<void> rename(String from, String to) {
-    throw UnimplementedError();
+  Future<void> rename(String from, String to) async {
+    renamedPaths.add((from, to));
+    if (from == to) {
+      throw StateError('Source and destination are the same file: $from');
+    }
+    final bytes = _fileContents.remove(from);
+    if (bytes != null) {
+      _fileContents[to] = bytes;
+    }
+    if (_existingPaths.remove(from)) {
+      _existingPaths.add(to);
+    }
   }
 
   @override
@@ -700,7 +1016,19 @@ class FakeSftpFileSystem implements SftpFileSystem {
   }
 
   @override
-  Future<void> copyRemoteFile(String fromPath, String toPath) {
-    throw UnimplementedError();
+  Future<void> copyRemoteFile(String fromPath, String toPath) async {
+    recordedCopies.add((fromPath, toPath));
+    // Mirror the fixed helper contract: a self-copy is refused outright so
+    // a truncate-before-read implementation can never silently empty the
+    // source. Contents are copied to a fresh list (no aliasing).
+    if (fromPath == toPath) {
+      throw StateError('Cannot copy a file onto itself: $fromPath');
+    }
+    final bytes = _fileContents[fromPath];
+    if (bytes == null) {
+      throw StateError('Missing remote file: $fromPath');
+    }
+    _fileContents[toPath] = List<int>.from(bytes);
+    _existingPaths.add(toPath);
   }
 }
