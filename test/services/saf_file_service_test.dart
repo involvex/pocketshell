@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ssh_app/services/saf_file_service.dart';
@@ -195,6 +197,65 @@ void main() {
       await sink.done;
       expect(session.aborted, isTrue);
     });
+
+    test('flush waits for gated writes before completing', () async {
+      final session = _GatedSession();
+      final sink = SafOutputSink(session);
+      sink.add(<int>[1]);
+      sink.add(<int>[2]);
+      var flushCompleted = false;
+      final flushFuture = sink.flush();
+      final tracked = flushFuture.then((_) {
+        flushCompleted = true;
+      });
+      // Let queued microtasks run; a non-blocking flush would finish here.
+      for (var attempt = 0; attempt < 3; attempt++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(flushCompleted, isFalse);
+      expect(session.chunks, isEmpty);
+
+      session.release();
+      await tracked;
+      expect(flushCompleted, isTrue);
+      expect(session.chunks, <Uint8List>[
+        Uint8List.fromList(<int>[1]),
+        Uint8List.fromList(<int>[2]),
+      ]);
+      await sink.close();
+    });
+
+    test('addStream waits for each write before consuming the next chunk',
+        () async {
+      final session = _GatedSession();
+      final sink = SafOutputSink(session);
+      var streamCompleted = false;
+      final streamed = sink.addStream(
+        Stream<List<int>>.fromIterable(<List<int>>[
+          <int>[1],
+          <int>[2],
+        ]),
+      );
+      final tracked = streamed.then((_) {
+        streamCompleted = true;
+      });
+      for (var attempt = 0; attempt < 3; attempt++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      // Backpressure: with the first write gated, addStream must stay
+      // suspended instead of queueing the whole stream in memory.
+      expect(streamCompleted, isFalse);
+      expect(session.chunks, isEmpty);
+
+      session.release();
+      await tracked;
+      expect(streamCompleted, isTrue);
+      expect(session.chunks, <Uint8List>[
+        Uint8List.fromList(<int>[1]),
+        Uint8List.fromList(<int>[2]),
+      ]);
+      await sink.close();
+    });
   });
 }
 
@@ -209,6 +270,37 @@ class _RecordingSession implements SafOutputSession {
     if (failWrites) {
       throw SafFileException('disk full (test)', code: 'SAF_ERROR');
     }
+    chunks.add(bytes);
+  }
+
+  @override
+  Future<void> close() async {
+    closed = true;
+  }
+
+  @override
+  Future<void> abort() async {
+    aborted = true;
+  }
+}
+
+/// Session whose writes block until [release] is called, so tests can
+/// observe whether the sink applies backpressure while a write is in flight.
+class _GatedSession implements SafOutputSession {
+  final List<Uint8List> chunks = <Uint8List>[];
+  final Completer<void> _gate = Completer<void>();
+  bool closed = false;
+  bool aborted = false;
+
+  void release() {
+    if (!_gate.isCompleted) {
+      _gate.complete();
+    }
+  }
+
+  @override
+  Future<void> write(Uint8List bytes) async {
+    await _gate.future;
     chunks.add(bytes);
   }
 

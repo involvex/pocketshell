@@ -302,6 +302,10 @@ class SafOutputSink implements StreamSink<List<int>> {
   Future<void> addStream(Stream<List<int>> stream) async {
     await for (final chunk in stream) {
       add(chunk);
+      // Same backpressure contract as the download loop: add() only
+      // queues, so await the write before consuming the next chunk or a
+      // fast source buffers the whole stream in memory.
+      await flush();
     }
   }
 
