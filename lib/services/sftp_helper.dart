@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
 import 'package:ssh_app/models/remote_fs_entry.dart';
+import 'package:ssh_app/services/saf_file_service.dart';
 import 'package:ssh_app/utils/remote_path_utils.dart';
 import 'package:ssh_app/utils/sftp_copy_utils.dart';
 
@@ -262,6 +263,14 @@ class SftpHelper implements SftpFileSystem {
         }
         if (chunk.isEmpty) continue;
         sink.add(chunk);
+        // Backpressure: SafOutputSink.add() only queues the chunk, so
+        // awaiting its flush before reading on keeps at most one chunk in
+        // flight instead of buffering the whole file in memory while the
+        // (slow, per-chunk MethodChannel) SAF writes drain. Other sinks
+        // (e.g. IOSink) drain natively and need no pacing here.
+        if (sink is SafOutputSink) {
+          await sink.flush();
+        }
         transferred += chunk.length;
         onProgress?.call(transferred, knownSize);
       }
